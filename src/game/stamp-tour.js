@@ -16,7 +16,7 @@ export const STAMP_TOUR_CSS=`
 .songi-map-panel>header{margin-bottom:0!important}
 .songi-map-panel>[data-map-surface]{width:auto!important;height:100%;max-width:100%;aspect-ratio:1620/971;justify-self:center;align-self:center;object-fit:contain}
 .songi-map-panel>[data-map-surface]>img{width:100%!important;height:100%!important;object-fit:fill}
-.songi-stamp-tour{min-height:0;display:flex;flex-direction:column;margin-top:0!important;padding:10px!important}
+.songi-stamp-tour{min-height:0;width:var(--map-surface-width,100%);max-width:100%;justify-self:center;box-sizing:border-box;display:flex;flex-direction:column;margin-top:0!important;padding:10px!important}
 .songi-stamp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:4px;min-height:0;flex:1;width:100%;max-width:840px;margin:8px auto 0}
 .songi-stamp-cell{position:relative;min-height:0;min-width:0;display:flex;justify-content:center}
 .songi-stamp{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;height:100%;aspect-ratio:1;max-width:100%;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -25,7 +25,7 @@ export const STAMP_TOUR_CSS=`
 .songi-stamp-bubble{position:absolute;z-index:8;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(260px,75vw);padding:10px 13px;border:1px solid #dbcbe8;border-radius:16px;background:#fffdfd;color:#665076;box-shadow:0 5px 18px #51405f26;font:700 13px/1.5 ui-rounded,'Apple SD Gothic Neo',sans-serif;white-space:normal;pointer-events:none;box-sizing:border-box}
 .songi-stamp-bubble:after{content:'';position:absolute;top:100%;left:var(--stamp-arrow-x,50%);margin-left:-6px;border:6px solid transparent;border-top-color:#fffdfd}
 @media(max-width:600px){.songi-map-panel:not([hidden]){padding:10px!important;gap:8px;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)}.songi-map-panel>[data-map-surface]{width:100%!important;height:auto;max-height:100%}.songi-stamp-bubble{max-width:min(220px,75vw);font-size:12px}}
-@media(max-height:600px) and (min-aspect-ratio:17/10){.songi-map-panel:not([hidden]){grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);grid-template-rows:auto minmax(0,1fr)}.songi-map-panel>header{grid-column:1/-1}.songi-map-panel>[data-map-surface]{width:100%!important;height:auto;max-height:100%}.songi-stamp-tour{height:100%;box-sizing:border-box}}
+@media(max-height:600px) and (min-aspect-ratio:17/10){.songi-map-panel:not([hidden]){grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);grid-template-rows:auto minmax(0,1fr)}.songi-map-panel>header{grid-column:1/-1}.songi-map-panel>[data-map-surface]{width:100%!important;height:auto;max-height:100%}.songi-stamp-tour{width:100%;height:100%;box-sizing:border-box}}
 `;
 export function stampTourMarkup(done,note='',activeId=''){
  const count=STAMP_TOUR.filter(([id])=>done.has(id)).length;
