@@ -1,6 +1,14 @@
 import chalkboardUrl from '../assets/classroom-chalkboard.webp';
 import { createClassroomWallMarks } from './classroom-wall-marks.js';
 import { sampleClassroomSwing } from './classroom-swing.js';
+import { recordStamp, syncStampIdentity } from './stamp-storage.js';
+import { supabase } from '../lib/supabase.js';
+
+let stampPlayerId = null;
+const stampIdentity = supabase?.auth.getSession().then(({data}) => {
+ stampPlayerId = data.session?.user?.id || null;
+ syncStampIdentity(stampPlayerId);
+}).catch(() => {});
 import * as T from 'three';
 import { createProfessor, poseProfessorRun } from '../models/professor.js';
 import { createSongi } from '../models/songi.js';
@@ -271,7 +279,7 @@ export function startClassroom(game){
  }
  function checkVictory(now){
   if(won||!victoryTargets.every(object=>object.userData.destroyed))return;
-  won=true;victoryStartedAt=now;status.hidden=false;status.textContent='강의실 파괴 성공!';hint.hidden=true;
+  won=true;recordStamp('classroom',stampPlayerId);void stampIdentity?.then(()=>syncStampIdentity(stampPlayerId));victoryStartedAt=now;status.hidden=false;status.textContent='강의실 파괴 성공!';hint.hidden=true;
   songi.rotation.y=0;back.hidden=true;
   const {x,y,z}=songi.position;
   camera.position.set(x,y+6.4,z+12);
