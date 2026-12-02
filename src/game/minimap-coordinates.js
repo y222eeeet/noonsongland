@@ -17,3 +17,5 @@ function project(value,landmarks) {
 export function minimapPosition(x,z) {
  return {left:project(x,xLandmarks)/1620*100,top:project(z,zLandmarks)/971*100};
 }
+
+export const SKY_PORTAL_POSITION=[0,-16.8];
