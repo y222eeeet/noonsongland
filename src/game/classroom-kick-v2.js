@@ -6,7 +6,7 @@ import {clapSledRider,resetSledClap} from '../models/sled.js';
 import {createSledParty} from '../models/sled-party.js';
 import {recordStamp,syncStampIdentity} from './stamp-storage.js';
 import {supabase} from '../lib/supabase.js';
-import {createKickTimingGame,targetPosition,TARGET_MIN_Y,TARGET_MAX_Y,KICK_V2_CONTACT_MS,KICK_V2_ROUND_MS} from './classroom-kick-v2-timing.js';
+import {createKickTimingGame,targetPosition,TARGET_MIN_Y,TARGET_MAX_Y,KICK_V2_CONTACT_MS,KICK_V2_ROUND_MS,kickSuccessReady} from './classroom-kick-v2-timing.js';
 
 export function startClassroomKickV2(game){
  game.replaceChildren();
@@ -34,12 +34,17 @@ export function startClassroomKickV2(game){
  const marker=new T.Group();scene.add(marker);
  const ring=new T.Mesh(new T.TorusGeometry(.115,.021,6,28),new T.MeshBasicMaterial({color:'#db866b',depthTest:false}));ring.renderOrder=4;marker.add(ring);
  const dot=new T.Mesh(new T.SphereGeometry(.037,8,6),new T.MeshBasicMaterial({color:'#db866b',depthTest:false}));marker.add(dot);
- const shoe=new T.Group(),shoeMat=mat('#e6aabb');scene.add(shoe);shoe.visible=false;
- const toe=new T.Mesh(new T.SphereGeometry(1,12,8),shoeMat);toe.scale.set(.23,.14,.35);shoe.add(toe);
- const sole=new T.Mesh(new T.SphereGeometry(1,12,8),mat('#c88fa3'));sole.scale.set(.235,.045,.35);sole.position.y=-.11;shoe.add(sole);
- const leg=new T.Mesh(new T.CapsuleGeometry(.12,1,4,8),mat('#fff4df'));shoe.add(leg);leg.rotation.x=Math.PI/2;leg.position.z=.7;
+ // Use the same compact pink slipper proportions as the avatar, with a
+ // fixed-length ankle and shin. Only the joints rotate; meshes never stretch.
+ const shoe=new T.Group();scene.add(shoe);shoe.visible=false;
+ const slipper=new T.Group();shoe.add(slipper);
+ const toe=new T.Mesh(new T.SphereGeometry(.235,12,8),mat('#efb2c3'));toe.scale.set(1,.62,1.28);toe.position.z=-.095;slipper.add(toe);
+ const sole=new T.Mesh(new T.SphereGeometry(.235,12,8),mat('#d99aaa'));sole.scale.set(1.01,.17,1.29);sole.position.set(0,-.115,-.095);slipper.add(sole);
+ const ankle=new T.Mesh(new T.CapsuleGeometry(.115,.12,4,10),mat('#fff5e7'));ankle.position.set(0,.15,.065);shoe.add(ankle);
+ const shinPivot=new T.Group();shinPivot.position.set(0,.24,.065);shoe.add(shinPivot);
+ const leg=new T.Mesh(new T.CapsuleGeometry(.12,.42,4,10),mat('#fff5e7'));leg.position.y=.29;shinPivot.add(leg);
  const flash=new T.Mesh(new T.RingGeometry(.14,.19,24),new T.MeshBasicMaterial({color:'#ffe099',transparent:true,opacity:0,depthTest:false,side:T.DoubleSide}));scene.add(flash);flash.renderOrder=5;
- const timing=createKickTimingGame();let aimStart=performance.now(),kickStart=0,endingStart=0,contacted=false,active=true,frameId=0,playerId=null;
+ const timing=createKickTimingGame();let aimStart=performance.now(),kickStart=0,endingStart=0,contacted=false,successContactAt=null,active=true,frameId=0,playerId=null;
  supabase?.auth.getSession().then(({data})=>{if(!active)return;playerId=data.session?.user?.id||null;syncStampIdentity(playerId);}).catch(()=>{});
  const closeCamera=new T.Vector3(),closeTarget=new T.Vector3(.25,woman?.52:.7,.15),endCamera=new T.Vector3(),endTarget=new T.Vector3();
  function resize(){const {width,height}=game.getBoundingClientRect();renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();const distance=camera.aspect<.7?4.3:3.05;closeCamera.set(distance*(woman?.8:1),woman?1.05:1.3,1.35);if(!endingStart){camera.position.copy(closeCamera);camera.lookAt(closeTarget);}else fitEnding();}
@@ -57,12 +62,13 @@ export function startClassroomKickV2(game){
  function tick(now){if(!active)return;updateClassroom(Date.now());const state=timing.state;
   const position=state.phase==='aiming'?targetPosition(now-aimStart):state.position;
   marker.position.set(.52,TARGET_MIN_Y+position*(targetMaxY-TARGET_MIN_Y),.31);marker.quaternion.copy(camera.quaternion);
-  if(kickStart&&!endingStart){const age=now-kickStart,targetY=TARGET_MIN_Y+state.position*(targetMaxY-TARGET_MIN_Y),reach=Math.min(1,Math.max(0,(age-100)/200)),returning=Math.min(1,Math.max(0,(age-400)/350));const extension=reach*(1-returning);
-   shoe.position.set(.245,.25+(targetY-.25)*extension,2.2-1.62*extension);shoe.rotation.x=-.16*Math.sin(Math.PI*extension);
-   if(age>=KICK_V2_CONTACT_MS&&!contacted){contacted=true;const hit=timing.contact();professor.userData.setExpression('fear',now/1000);showSpeech(hit.zone==='knee'?'무릎이야!':hit.zone==='ankle'?'발목이야!':'종강이야!');lives.textContent=Array.from({length:3},(_,i)=>i<hit.misses?'○':'●').join(' ');lives.setAttribute('aria-label',`남은 기회 ${3-hit.misses}번`);flash.position.copy(marker.position);flash.quaternion.copy(camera.quaternion);if(hit.phase==='success')finish(true,now);}
+  if(kickStart&&!endingStart){const age=(successContactAt===null?now:successContactAt)-kickStart,targetY=TARGET_MIN_Y+state.position*(targetMaxY-TARGET_MIN_Y),reach=T.MathUtils.smoothstep(age,120,KICK_V2_CONTACT_MS),returning=T.MathUtils.smoothstep(age,800,1300);const extension=reach*(1-returning);
+   shoe.position.set(.72,.25+(targetY-.25)*extension,2.2-1.62*extension);shoe.rotation.x=-.3+.3*extension;shinPivot.rotation.x=.6+1.05*extension;
+   if(age>=KICK_V2_CONTACT_MS&&!contacted){contacted=true;const hit=timing.contact();professor.userData.setExpression('fear',now/1000);showSpeech(hit.zone==='knee'?'무릎이야!':hit.zone==='ankle'?'발목이야!':'종강이야!');lives.textContent=Array.from({length:3},(_,i)=>i<hit.misses?'○':'●').join(' ');lives.setAttribute('aria-label',`남은 기회 ${3-hit.misses}번`);flash.position.copy(marker.position);flash.quaternion.copy(camera.quaternion);if(hit.phase==='success'){successContactAt=now;marker.visible=false;boundaries.visible=false;}}
    if(contacted){const reaction=Math.max(0,1-(age-KICK_V2_CONTACT_MS)/600);professor.position.y=reduced?0:Math.abs(Math.sin((age-KICK_V2_CONTACT_MS)*.016))*.12*reaction;professor.userData.limbs.legs[1].rotation.x=-.18*reaction;flash.material.opacity=Math.max(0,.9-(age-KICK_V2_CONTACT_MS)/180);}
-   if(age>=KICK_V2_ROUND_MS){shoe.visible=false;professor.position.y=0;professor.userData.limbs.legs[1].rotation.x=0;if(timing.state.phase==='failure')finish(false,now);else{timing.retry();kickStart=0;aimStart=now;speech.hidden=true;stopButton.disabled=false;instruction.hidden=false;professor.userData.setExpression('calm');}}
+   if(successContactAt===null&&age>=KICK_V2_ROUND_MS){shoe.visible=false;professor.position.y=0;professor.userData.limbs.legs[1].rotation.x=0;if(timing.state.phase==='failure')finish(false,now);else{timing.retry();kickStart=0;aimStart=now;speech.hidden=true;stopButton.disabled=false;instruction.hidden=false;professor.userData.setExpression('calm');}}
   }
+  if(!endingStart&&kickSuccessReady(successContactAt,now))finish(true,now);
   if(endingStart){const age=now-endingStart,t=reduced?1:Math.min(1,age/650),ease=t*t*(3-2*t);camera.position.lerpVectors(closeCamera,endCamera,ease);const look=closeTarget.clone().lerp(endTarget,ease);camera.lookAt(look);songi.rotation.y=Math.atan2(endCamera.x-songi.position.x,endCamera.z-songi.position.z);
    if(timing.state.phase==='success'){songi.userData.animate?.(now/1000,age<3000?'win':'idle',0);songi.position.y=.03;if(age<3000)clapSledRider(songi.userData.parts,age/1000);else resetSledClap(songi.userData.parts);party.update(reduced?-1:age/1000);}
    else{songi.rotation.x=.18;songi.userData.parts.arm0.rotation.x=.15;songi.userData.parts.arm1.rotation.x=.15;}

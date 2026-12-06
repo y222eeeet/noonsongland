@@ -1,7 +1,9 @@
 export const TARGET_MIN_Y=.28;
 export const TARGET_MAX_Y=1.06;
-export const KICK_V2_CONTACT_MS=300;
-export const KICK_V2_ROUND_MS=1150;
+export const KICK_V2_CONTACT_MS=600;
+export const KICK_V2_ROUND_MS=1600;
+export const KICK_V2_SUCCESS_FREEZE_MS=2000;
+export function kickSuccessReady(contactAt,now){return contactAt!==null&&now-contactAt>=KICK_V2_SUCCESS_FREEZE_MS;}
 export function targetPosition(elapsedMs){
  const phase=((elapsedMs%1800)+1800)%1800/900;
  return phase<=1?phase:2-phase;
