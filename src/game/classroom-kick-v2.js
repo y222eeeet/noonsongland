@@ -34,15 +34,11 @@ export function startClassroomKickV2(game){
  const marker=new T.Group();scene.add(marker);
  const ring=new T.Mesh(new T.TorusGeometry(.115,.021,6,28),new T.MeshBasicMaterial({color:'#db866b',depthTest:false}));ring.renderOrder=4;marker.add(ring);
  const dot=new T.Mesh(new T.SphereGeometry(.037,8,6),new T.MeshBasicMaterial({color:'#db866b',depthTest:false}));marker.add(dot);
- // Use the same compact pink slipper proportions as the avatar, with a
- // fixed-length ankle and shin. Only the joints rotate; meshes never stretch.
+ // Clone the avatar's actual leg and shoe without changing their geometry,
+ // materials or scale. Rotate the intact leg into a forward kick.
  const shoe=new T.Group();scene.add(shoe);shoe.visible=false;
- const slipper=new T.Group();shoe.add(slipper);
- const toe=new T.Mesh(new T.SphereGeometry(.235,12,8),mat('#efb2c3'));toe.scale.set(1,.62,1.28);toe.position.z=-.095;slipper.add(toe);
- const sole=new T.Mesh(new T.SphereGeometry(.235,12,8),mat('#d99aaa'));sole.scale.set(1.01,.17,1.29);sole.position.set(0,-.115,-.095);slipper.add(sole);
- const ankle=new T.Mesh(new T.CapsuleGeometry(.115,.12,4,10),mat('#fff5e7'));ankle.position.set(0,.15,.065);shoe.add(ankle);
- const shinPivot=new T.Group();shinPivot.position.set(0,.24,.065);shoe.add(shinPivot);
- const leg=new T.Mesh(new T.CapsuleGeometry(.12,.42,4,10),mat('#fff5e7'));leg.position.y=.29;shinPivot.add(leg);
+ const kickingLeg=songi.userData.parts.leg1.clone(true);
+ kickingLeg.position.set(0,.095,.72);kickingLeg.rotation.set(Math.PI/2,0,0);shoe.add(kickingLeg);
  const flash=new T.Mesh(new T.RingGeometry(.14,.19,24),new T.MeshBasicMaterial({color:'#ffe099',transparent:true,opacity:0,depthTest:false,side:T.DoubleSide}));scene.add(flash);flash.renderOrder=5;
  const timing=createKickTimingGame();let aimStart=performance.now(),kickStart=0,endingStart=0,contacted=false,successContactAt=null,active=true,frameId=0,playerId=null;
  supabase?.auth.getSession().then(({data})=>{if(!active)return;playerId=data.session?.user?.id||null;syncStampIdentity(playerId);}).catch(()=>{});
@@ -63,7 +59,7 @@ export function startClassroomKickV2(game){
   const position=state.phase==='aiming'?targetPosition(now-aimStart):state.position;
   marker.position.set(.52,TARGET_MIN_Y+position*(targetMaxY-TARGET_MIN_Y),.31);marker.quaternion.copy(camera.quaternion);
   if(kickStart&&!endingStart){const age=(successContactAt===null?now:successContactAt)-kickStart,targetY=TARGET_MIN_Y+state.position*(targetMaxY-TARGET_MIN_Y),reach=T.MathUtils.smoothstep(age,120,KICK_V2_CONTACT_MS),returning=T.MathUtils.smoothstep(age,800,1300);const extension=reach*(1-returning);
-   shoe.position.set(.72,.25+(targetY-.25)*extension,2.2-1.62*extension);shoe.rotation.x=-.3+.3*extension;shinPivot.rotation.x=.6+1.05*extension;
+   shoe.position.set(.72,.25+(targetY-.25)*extension,2.2-1.62*extension);shoe.rotation.x=-.3+.3*extension;
    if(age>=KICK_V2_CONTACT_MS&&!contacted){contacted=true;const hit=timing.contact();professor.userData.setExpression('fear',now/1000);showSpeech(hit.zone==='knee'?'무릎이야!':hit.zone==='ankle'?'발목이야!':'종강이야!');lives.textContent=Array.from({length:3},(_,i)=>i<hit.misses?'○':'●').join(' ');lives.setAttribute('aria-label',`남은 기회 ${3-hit.misses}번`);flash.position.copy(marker.position);flash.quaternion.copy(camera.quaternion);if(hit.phase==='success'){successContactAt=now;marker.visible=false;boundaries.visible=false;}}
    if(contacted){const reaction=Math.max(0,1-(age-KICK_V2_CONTACT_MS)/600);professor.position.y=reduced?0:Math.abs(Math.sin((age-KICK_V2_CONTACT_MS)*.016))*.12*reaction;professor.userData.limbs.legs[1].rotation.x=-.18*reaction;flash.material.opacity=Math.max(0,.9-(age-KICK_V2_CONTACT_MS)/180);}
    if(successContactAt===null&&age>=KICK_V2_ROUND_MS){shoe.visible=false;professor.position.y=0;professor.userData.limbs.legs[1].rotation.x=0;if(timing.state.phase==='failure')finish(false,now);else{timing.retry();kickStart=0;aimStart=now;speech.hidden=true;stopButton.disabled=false;instruction.hidden=false;professor.userData.setExpression('calm');}}
