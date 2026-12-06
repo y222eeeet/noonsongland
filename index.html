@@ -48,7 +48,7 @@ if(/^\/classroom\/?$/.test(location.pathname)){
  const activityParams=new URLSearchParams(location.search);
  if(activityParams.get('mode')==='kick'){
   const {startClassroomKickV2}=await import('./src/game/classroom-kick-v2.js');
-  startClassroomKickV2(document.querySelector('#game'));
+  startClassroomKickV2(document.querySelector('#game'),{preview:activityParams.get('preview')==='1'});
  }else{
   const {startClassroom}=await import('./src/game/classroom.js');
   startClassroom(document.querySelector('#game'));

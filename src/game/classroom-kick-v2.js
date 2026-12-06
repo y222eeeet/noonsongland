@@ -8,7 +8,7 @@ import {recordStamp,syncStampIdentity} from './stamp-storage.js';
 import {supabase} from '../lib/supabase.js';
 import {createKickTimingGame,targetPosition,TARGET_MIN_Y,TARGET_MAX_Y,KICK_V2_CONTACT_MS,KICK_V2_ROUND_MS,kickSuccessReady} from './classroom-kick-v2-timing.js';
 
-export function startClassroomKickV2(game){
+export function startClassroomKickV2(game,{preview=false}={}){
  game.replaceChildren();
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const canvas=document.createElement('canvas'),ui=document.createElement('div'),style=document.createElement('style');
@@ -18,7 +18,7 @@ export function startClassroomKickV2(game){
  game.append(style,canvas,ui);
  const stopButton=ui.querySelector('[data-stop]'),lives=ui.querySelector('.kick-v2-lives'),speech=ui.querySelector('.kick-v2-speech'),instruction=ui.querySelector('.kick-v2-instruction'),result=ui.querySelector('.kick-v2-result');
  const scene=new T.Scene();scene.background=new T.Color('#eee5ed');
- const camera=new T.PerspectiveCamera(40,1,.05,80),renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.localClippingEnabled=true;
+ const camera=new T.PerspectiveCamera(40,1,.05,80),renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;
  scene.add(new T.HemisphereLight('#fff8ed','#8c7b91',2.5));const light=new T.DirectionalLight('#fff2d7',2.6);light.position.set(5,9,7);scene.add(light);
  const mat=color=>new T.MeshStandardMaterial({color,roughness:.9,flatShading:true});
  const floor=new T.Mesh(new T.PlaneGeometry(30,30),mat('#d5bea4'));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
@@ -34,24 +34,36 @@ export function startClassroomKickV2(game){
  const marker=new T.Group();scene.add(marker);
  const ring=new T.Mesh(new T.TorusGeometry(.115,.021,6,28),new T.MeshBasicMaterial({color:'#db866b',depthTest:false}));ring.renderOrder=4;marker.add(ring);
  const dot=new T.Mesh(new T.SphereGeometry(.037,8,6),new T.MeshBasicMaterial({color:'#db866b',depthTest:false}));marker.add(dot);
- // Clone the avatar's actual leg and shoe without changing their geometry,
- // materials or scale. The hip stays fixed while the diagonal leg sweeps inward.
- const shoe=new T.Group();scene.add(shoe);shoe.visible=false;
+ // Use intact avatar meshes. The opaque outfit stays beyond the left edge;
+ // the kicking hip meets its front hem without clipping any materials.
+ const shoe=new T.Group();scene.add(shoe);
  const kickingLeg=songi.userData.parts.leg1.clone(true);
  kickingLeg.position.set(0,0,0);kickingLeg.rotation.set(0,0,0);shoe.add(kickingLeg);
- // Keep the original slipper, turning its toe upward independently of the shin.
- kickingLeg.children[1].rotation.x=-Math.PI/2;
- const kickOutfit=new T.Group();scene.add(kickOutfit);kickOutfit.visible=false;
- const outfitEdge=new T.Plane(new T.Vector3(0,0,1),-1.35);
- const dress=songi.userData.parts.body.clone();dress.material=dress.material.clone();dress.material.clippingPlanes=[outfitEdge];
- dress.position.sub(songi.userData.parts.leg1.position);kickOutfit.add(dress);
+ const kickOutfit=new T.Group();scene.add(kickOutfit);
+ const dress=songi.userData.parts.body.clone();dress.position.set(0,.59,.8);kickOutfit.add(dress);
  const sourceHem=songi.children.find(child=>child.isMesh&&child.geometry.type==='TorusGeometry'&&Math.abs(child.position.y-1.1)<.001);
- if(sourceHem){const hem=sourceHem.clone();hem.material=hem.material.clone();hem.material.clippingPlanes=[outfitEdge];hem.position.sub(songi.userData.parts.leg1.position);kickOutfit.add(hem);}
+ if(sourceHem){const hem=sourceHem.clone();hem.position.set(0,.04,.8);kickOutfit.add(hem);}
  const standingLeg=songi.userData.parts.leg0.clone(true);
- standingLeg.position.set(-.58,0,0);standingLeg.rotation.set(0,0,0);kickOutfit.add(standingLeg);
- kickOutfit.rotation.y=Math.PI;
- const contactRotation=new T.Quaternion().setFromEuler(new T.Euler(1.1,0,0,'YXZ'));
- const contactFootOffset=new T.Vector3(0,-.72,.095).applyQuaternion(contactRotation);
+ standingLeg.position.set(0,0,.8);standingLeg.rotation.set(0,Math.PI,0);kickOutfit.add(standingLeg);
+ const sourceFoot=new T.Vector3(0,-.72,.095),contactOffset=new T.Vector3(),contactRotation=new T.Quaternion(),restRotation=new T.Quaternion();
+ function poseKick(age,targetY){
+  const dy=targetY-.94,dx=.12,dz=-Math.sqrt(Math.max(.01,sourceFoot.lengthSq()-dy*dy-dx*dx));
+  contactOffset.set(dx,dy,dz);contactRotation.setFromUnitVectors(sourceFoot.clone().normalize(),contactOffset.clone().normalize());
+  const reach=T.MathUtils.smoothstep(age,120,KICK_V2_CONTACT_MS),returning=T.MathUtils.smoothstep(age,800,1300),extension=reach*(1-returning);
+  shoe.position.set(.54,targetY,.58).sub(contactOffset);
+  shoe.quaternion.slerpQuaternions(restRotation,contactRotation,extension);
+  kickingLeg.children[1].rotation.x=-Math.PI/2*extension;
+  kickOutfit.position.copy(shoe.position);
+ }
+ let previewMode='basic',previewStarted=0;
+ if(preview){
+  ui.hidden=true;
+  const controls=document.createElement('div');controls.className='kick-preview-controls';
+  controls.style.cssText='position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:8px;background:#fffaf8ed;border-radius:20px;white-space:nowrap';
+  controls.innerHTML='<button data-pose="basic" aria-pressed="true">기본</button><button data-pose="impact" aria-pressed="false">타격</button><button data-pose="play" aria-pressed="false">동작 재생</button>';
+  style.textContent+=' .kick-preview-controls button{padding:10px 16px;border:0;border-radius:14px;background:#eee3f5;color:#665078;font:700 14px system-ui;cursor:pointer}.kick-preview-controls button[aria-pressed=true]{background:#79569d;color:white}';
+  controls.addEventListener('click',event=>{const button=event.target.closest('[data-pose]');if(!button)return;previewMode=button.dataset.pose;previewStarted=performance.now();for(const item of controls.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));});game.append(controls);
+ }
  const flash=new T.Mesh(new T.RingGeometry(.14,.19,24),new T.MeshBasicMaterial({color:'#ffe099',transparent:true,opacity:0,depthTest:false,side:T.DoubleSide}));scene.add(flash);flash.renderOrder=5;
  const timing=createKickTimingGame();let aimStart=performance.now(),kickStart=0,endingStart=0,contacted=false,successContactAt=null,active=true,frameId=0,playerId=null;
  supabase?.auth.getSession().then(({data})=>{if(!active)return;playerId=data.session?.user?.id||null;syncStampIdentity(playerId);}).catch(()=>{});
@@ -60,7 +72,7 @@ export function startClassroomKickV2(game){
  addEventListener('resize',resize);resize();
  function fitEnding(){const bounds=new T.Box3().setFromObject(professor).union(new T.Box3().setFromObject(songi)),sphere=bounds.getBoundingSphere(new T.Sphere());endTarget.copy(sphere.center);const half=Math.min(T.MathUtils.degToRad(camera.fov/2),Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect));endCamera.copy(endTarget).addScaledVector(new T.Vector3(1,.33,1.2).normalize(),sphere.radius/Math.sin(half)*1.1);endTarget.y+=.65;}
  function showSpeech(text){speech.textContent=text;speech.hidden=false;}
- function stop(){if(!timing.stop(targetPosition(performance.now()-aimStart)))return;kickStart=performance.now();contacted=false;stopButton.disabled=true;instruction.hidden=true;shoe.visible=true;}
+ function stop(){if(preview)return;if(!timing.stop(targetPosition(performance.now()-aimStart)))return;kickStart=performance.now();contacted=false;stopButton.disabled=true;instruction.hidden=true;shoe.visible=true;}
  stopButton.addEventListener('click',stop);canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)stop();});
  const keydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)stop();}};addEventListener('keydown',keydown);
  ui.querySelector('[data-retry]').onclick=()=>location.reload();
@@ -68,19 +80,17 @@ export function startClassroomKickV2(game){
   if(success){showSpeech('종강이야!');recordStamp('kick',playerId);}
   else showSpeech('학생 F입니다!');
  }
- function tick(now){if(!active)return;updateClassroom(Date.now());const state=timing.state;
+ function tick(now){if(!active)return;updateClassroom(Date.now());
+  if(preview){const age=previewMode==='basic'?0:previewMode==='impact'?KICK_V2_CONTACT_MS:(now-previewStarted)%2400;poseKick(age,TARGET_MIN_Y+.5*(targetMaxY-TARGET_MIN_Y));shoe.visible=kickOutfit.visible=true;marker.visible=boundaries.visible=false;camera.position.copy(closeCamera);camera.lookAt(closeTarget);renderer.render(scene,camera);frameId=requestAnimationFrame(tick);return;}
+  const state=timing.state;
+  if(state.phase==='aiming')poseKick(0,TARGET_MIN_Y+.5*(targetMaxY-TARGET_MIN_Y));
   const position=state.phase==='aiming'?targetPosition(now-aimStart):state.position;
   marker.position.set(.52,TARGET_MIN_Y+position*(targetMaxY-TARGET_MIN_Y),.31);marker.quaternion.copy(camera.quaternion);
-  if(kickStart&&!endingStart){const age=(successContactAt===null?now:successContactAt)-kickStart,targetY=TARGET_MIN_Y+state.position*(targetMaxY-TARGET_MIN_Y),reach=T.MathUtils.smoothstep(age,120,KICK_V2_CONTACT_MS),returning=T.MathUtils.smoothstep(age,800,1300);const extension=reach*(1-returning);
-   // Pivot from the hip: an oblique raised leg travels on an arc, rather
-   // than translating the foot straight toward the professor.
-   shoe.position.set(.72,targetY,.58).sub(contactFootOffset);
-   shoe.rotation.set(T.MathUtils.lerp(.15,1.1,extension),T.MathUtils.lerp(.75,0,extension),0,'YXZ');
-   kickOutfit.position.copy(shoe.position);
-   // Upright clothes and the planted leg stay to the left of the target.
+  if(kickStart&&!endingStart){const age=(successContactAt===null?now:successContactAt)-kickStart,targetY=TARGET_MIN_Y+state.position*(targetMaxY-TARGET_MIN_Y);
+   poseKick(age,targetY);
    if(age>=KICK_V2_CONTACT_MS&&!contacted){contacted=true;const hit=timing.contact();professor.userData.setExpression('fear',now/1000);showSpeech(hit.zone==='knee'?'무릎이야!':hit.zone==='ankle'?'발목이야!':'종강이야!');lives.textContent=Array.from({length:3},(_,i)=>i<hit.misses?'○':'●').join(' ');lives.setAttribute('aria-label',`남은 기회 ${3-hit.misses}번`);flash.position.copy(marker.position);flash.quaternion.copy(camera.quaternion);if(hit.phase==='success'){successContactAt=now;marker.visible=false;boundaries.visible=false;}}
    if(contacted){const reaction=Math.max(0,1-(age-KICK_V2_CONTACT_MS)/600);professor.position.y=reduced?0:Math.abs(Math.sin((age-KICK_V2_CONTACT_MS)*.016))*.12*reaction;professor.userData.limbs.legs[1].rotation.x=-.18*reaction;flash.material.opacity=Math.max(0,.9-(age-KICK_V2_CONTACT_MS)/180);}
-   if(successContactAt===null&&age>=KICK_V2_ROUND_MS){shoe.visible=false;professor.position.y=0;professor.userData.limbs.legs[1].rotation.x=0;if(timing.state.phase==='failure')finish(false,now);else{timing.retry();kickStart=0;aimStart=now;speech.hidden=true;stopButton.disabled=false;instruction.hidden=false;professor.userData.setExpression('calm');}}
+   if(successContactAt===null&&age>=KICK_V2_ROUND_MS){shoe.visible=true;professor.position.y=0;professor.userData.limbs.legs[1].rotation.x=0;if(timing.state.phase==='failure')finish(false,now);else{timing.retry();kickStart=0;aimStart=now;speech.hidden=true;stopButton.disabled=false;instruction.hidden=false;professor.userData.setExpression('calm');}}
   }
   if(!endingStart&&kickSuccessReady(successContactAt,now))finish(true,now);
   if(endingStart){const age=now-endingStart,t=reduced?1:Math.min(1,age/650),ease=t*t*(3-2*t);camera.position.lerpVectors(closeCamera,endCamera,ease);const look=closeTarget.clone().lerp(endTarget,ease);camera.lookAt(look);songi.rotation.y=Math.atan2(endCamera.x-songi.position.x,endCamera.z-songi.position.z);
@@ -88,7 +98,7 @@ export function startClassroomKickV2(game){
    else{songi.rotation.x=.18;songi.userData.parts.arm0.rotation.x=.15;songi.userData.parts.arm1.rotation.x=.15;}
    const bubbleAnchor=new T.Vector3(0,4.45,0).applyMatrix4(professor.matrixWorld).project(camera);speech.style.left=`${Math.max(20,Math.min(80,(bubbleAnchor.x+1)*50))}%`;speech.style.top=`${Math.max(110,(1-bubbleAnchor.y)*.5*game.clientHeight)}px`;speech.style.transform='translate(-50%,-100%)';if(age>800)result.hidden=false;
   }else{camera.position.copy(closeCamera);camera.lookAt(closeTarget);}
-  kickOutfit.visible=shoe.visible;flash.material.opacity=endingStart?0:flash.material.opacity;renderer.render(scene,camera);frameId=requestAnimationFrame(tick);
+  shoe.visible=kickOutfit.visible=!endingStart;flash.material.opacity=endingStart?0:flash.material.opacity;renderer.render(scene,camera);frameId=requestAnimationFrame(tick);
  }
  frameId=requestAnimationFrame(tick);
  const cleanup=()=>{active=false;cancelAnimationFrame(frameId);removeEventListener('resize',resize);removeEventListener('keydown',keydown);renderer.dispose();};addEventListener('pagehide',cleanup,{once:true});
