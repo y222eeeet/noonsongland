@@ -1,0 +1,73 @@
+import * as T from 'three';
+import {createProfessor} from '../models/professor.js';
+import {createSongi} from '../models/songi.js';
+import {recordStamp,syncStampIdentity} from './stamp-storage.js';
+import {supabase} from '../lib/supabase.js';
+import {createKickTimingGame,targetPosition,TARGET_MIN_Y,TARGET_MAX_Y,KICK_V2_CONTACT_MS,KICK_V2_ROUND_MS} from './classroom-kick-v2-timing.js';
+
+export function startClassroomKickV2(game){
+ game.replaceChildren();
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const canvas=document.createElement('canvas'),ui=document.createElement('div'),style=document.createElement('style');
+ canvas.style.cssText='display:block;width:100%;height:100%;touch-action:manipulation';
+ style.textContent=`.kick-v2-ui{position:absolute;inset:0;pointer-events:none;color:#665078;font-family:ui-rounded,'Apple SD Gothic Neo',sans-serif}.kick-v2-ui button,.kick-v2-ui a{pointer-events:auto}.kick-v2-top{position:absolute;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}.kick-v2-ui a{color:#665078;background:#fffaf6e8;border-radius:22px;padding:9px 13px;text-decoration:none;font-size:13px}.kick-v2-lives{background:#fffaf6e8;border-radius:22px;padding:9px 14px;font-size:18px;letter-spacing:6px}.kick-v2-instruction{position:absolute;top:77px;left:16px;right:16px;text-align:center;font-size:18px;font-weight:800;line-height:1.6}.kick-v2-instruction{width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;margin:0 auto;padding:9px 16px;border-radius:18px;background:#fffaf6ed}.kick-v2-instruction small{display:block;font-size:12px;font-weight:600}.kick-v2-bottom{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:16px;right:16px;display:flex;align-items:center;flex-direction:column;gap:10px}.kick-v2-ui button{cursor:pointer;border:2px solid white;border-radius:999px;padding:13px 36px;background:#79569d;color:white;font:800 19px ui-rounded,system-ui;box-shadow:0 5px 18px #4c36552a}.kick-v2-ui button:disabled{opacity:.55;cursor:default}.kick-v2-ui button:focus-visible,.kick-v2-ui a:focus-visible{outline:3px solid #d2a966;outline-offset:3px}.kick-v2-speech{position:absolute;z-index:2;left:50%;top:23%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);padding:14px 24px;border:2px solid #d7c4e7;border-radius:23px;background:#fffdf8;color:#66447f;font-size:28px;font-weight:900;text-align:center;box-shadow:0 6px 24px #503e6324}.kick-v2-speech:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fffdf8}.kick-v2-result{display:flex;gap:10px}.kick-v2-result[hidden],.kick-v2-speech[hidden]{display:none}.kick-v2-version{font-size:11px!important;padding:4px 9px!important;background:transparent!important}@media(max-height:500px){.kick-v2-instruction{top:55px;font-size:15px}.kick-v2-bottom{bottom:12px}.kick-v2-ui button{padding:8px 26px}.kick-v2-speech{top:26%;font-size:22px}}`;
+ ui.className='kick-v2-ui';ui.innerHTML=`<div class="kick-v2-top"><a href="/">캠퍼스로</a><span class="kick-v2-lives" aria-label="남은 기회 3번">● ● ●</span></div><div class="kick-v2-instruction">종강 타이밍을 잡으세요.<small>클릭 · 터치 · Space로 멈추기</small></div><div class="kick-v2-speech" role="status" hidden></div><div class="kick-v2-bottom"><button type="button" data-stop>지금!</button><div class="kick-v2-result" hidden><button type="button" data-retry>재수강</button><a href="/">캠퍼스로</a></div><a class="kick-v2-version" href="/classroom?mode=kick&version=1">이전 버전 보기</a></div>`;
+ game.append(style,canvas,ui);
+ const stopButton=ui.querySelector('[data-stop]'),lives=ui.querySelector('.kick-v2-lives'),speech=ui.querySelector('.kick-v2-speech'),instruction=ui.querySelector('.kick-v2-instruction'),result=ui.querySelector('.kick-v2-result');
+ const scene=new T.Scene();scene.background=new T.Color('#eee5ed');
+ const camera=new T.PerspectiveCamera(40,1,.05,80),renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;
+ scene.add(new T.HemisphereLight('#fff8ed','#8c7b91',2.5));const light=new T.DirectionalLight('#fff2d7',2.6);light.position.set(5,9,7);scene.add(light);
+ const mat=color=>new T.MeshStandardMaterial({color,roughness:.9,flatShading:true});
+ const floor=new T.Mesh(new T.PlaneGeometry(30,30),mat('#d5bea4'));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
+ const wall=new T.Mesh(new T.BoxGeometry(12,7,.2),mat('#e8d6c6'));wall.position.set(0,3.4,-1.5);scene.add(wall);
+ const board=new T.Mesh(new T.BoxGeometry(4,1.8,.12),mat('#526d61'));board.position.set(0,2.9,-1.34);scene.add(board);
+ const woman=Math.random()<.5,professor=createProfessor(woman?'woman':'man'),targetMaxY=woman?.74:TARGET_MAX_Y;scene.add(professor);
+ const songi=createSongi();songi.position.set(-1.7,.03,1.8);songi.rotation.y=Math.PI;songi.visible=false;scene.add(songi);
+ // The moving marker and boundaries use the same heights as the timing rules.
+ const boundaries=new T.Group();scene.add(boundaries);
+ const lineMat=new T.LineBasicMaterial({color:'#fff4cf',transparent:true,opacity:.95,depthTest:false});
+ for(const [lo,hi,color] of [[0,.25,'#e6a7b4'],[.25,.7,'#9bcbb5'],[.7,1,'#b9a3d5']]){const y=TARGET_MIN_Y+(lo+hi)/2*(targetMaxY-TARGET_MIN_Y);const band=new T.Mesh(new T.BoxGeometry(.018,(hi-lo)*(targetMaxY-TARGET_MIN_Y),.72),new T.MeshBasicMaterial({color,transparent:true,opacity:.14,depthTest:false}));band.position.set(.53,y,.12);band.renderOrder=2;boundaries.add(band);}
+ for(const p of [0,.25,.7,1]){const y=TARGET_MIN_Y+p*(targetMaxY-TARGET_MIN_Y);const curve=new T.LineCurve3(new T.Vector3(.54,y,-.25),new T.Vector3(.54,y,.55));const line=new T.Mesh(new T.TubeGeometry(curve,1,.004,4,false),new T.MeshBasicMaterial({color:lineMat.color,transparent:true,opacity:.9,depthTest:false}));line.renderOrder=3;boundaries.add(line);}
+ const marker=new T.Group();scene.add(marker);
+ const ring=new T.Mesh(new T.TorusGeometry(.115,.021,6,28),new T.MeshBasicMaterial({color:'#db866b',depthTest:false}));ring.renderOrder=4;marker.add(ring);
+ const dot=new T.Mesh(new T.SphereGeometry(.037,8,6),new T.MeshBasicMaterial({color:'#db866b',depthTest:false}));marker.add(dot);
+ const shoe=new T.Group(),shoeMat=mat('#e6aabb');scene.add(shoe);shoe.visible=false;
+ const toe=new T.Mesh(new T.SphereGeometry(1,12,8),shoeMat);toe.scale.set(.23,.14,.35);shoe.add(toe);
+ const sole=new T.Mesh(new T.SphereGeometry(1,12,8),mat('#c88fa3'));sole.scale.set(.235,.045,.35);sole.position.y=-.11;shoe.add(sole);
+ const leg=new T.Mesh(new T.CapsuleGeometry(.12,1,4,8),mat('#fff4df'));shoe.add(leg);leg.rotation.x=Math.PI/2;leg.position.z=.7;
+ const flash=new T.Mesh(new T.RingGeometry(.14,.19,24),new T.MeshBasicMaterial({color:'#ffe099',transparent:true,opacity:0,depthTest:false,side:T.DoubleSide}));scene.add(flash);flash.renderOrder=5;
+ const timing=createKickTimingGame();let aimStart=performance.now(),kickStart=0,endingStart=0,contacted=false,active=true,frameId=0,playerId=null;
+ supabase?.auth.getSession().then(({data})=>{if(!active)return;playerId=data.session?.user?.id||null;syncStampIdentity(playerId);}).catch(()=>{});
+ const closeCamera=new T.Vector3(),closeTarget=new T.Vector3(.25,woman?.52:.7,.15),endCamera=new T.Vector3(),endTarget=new T.Vector3();
+ function resize(){const {width,height}=game.getBoundingClientRect();renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();const distance=camera.aspect<.7?4.3:3.05;closeCamera.set(distance*(woman?.8:1),woman?1.05:1.3,1.35);if(!endingStart){camera.position.copy(closeCamera);camera.lookAt(closeTarget);}else fitEnding();}
+ addEventListener('resize',resize);resize();
+ function fitEnding(){const bounds=new T.Box3().setFromObject(professor).union(new T.Box3().setFromObject(songi)),sphere=bounds.getBoundingSphere(new T.Sphere());endTarget.copy(sphere.center);const half=Math.min(T.MathUtils.degToRad(camera.fov/2),Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect));endCamera.copy(endTarget).addScaledVector(new T.Vector3(1,.33,1.2).normalize(),sphere.radius/Math.sin(half)*1.1);}
+ function showSpeech(text){speech.textContent=text;speech.hidden=false;}
+ function stop(){if(!timing.stop(targetPosition(performance.now()-aimStart)))return;kickStart=performance.now();contacted=false;stopButton.disabled=true;instruction.hidden=true;shoe.visible=true;}
+ stopButton.addEventListener('click',stop);canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)stop();});
+ const keydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)stop();}};addEventListener('keydown',keydown);
+ ui.querySelector('[data-retry]').onclick=()=>location.reload();
+ function finish(success,now){endingStart=now;stopButton.hidden=true;instruction.hidden=true;marker.visible=false;boundaries.visible=false;songi.visible=true;shoe.visible=false;fitEnding();
+  if(success){showSpeech('종강!');recordStamp('kick',playerId);}
+  else showSpeech('학생 F입니다!');
+ }
+ function tick(now){if(!active)return;const state=timing.state;
+  const position=state.phase==='aiming'?targetPosition(now-aimStart):state.position;
+  marker.position.set(.52,TARGET_MIN_Y+position*(targetMaxY-TARGET_MIN_Y),.31);marker.quaternion.copy(camera.quaternion);
+  if(kickStart&&!endingStart){const age=now-kickStart,targetY=TARGET_MIN_Y+state.position*(targetMaxY-TARGET_MIN_Y),reach=Math.min(1,Math.max(0,(age-100)/200)),returning=Math.min(1,Math.max(0,(age-400)/350));const extension=reach*(1-returning);
+   shoe.position.set(.245,.25+(targetY-.25)*extension,2.2-1.62*extension);shoe.rotation.x=-.16*Math.sin(Math.PI*extension);
+   if(age>=KICK_V2_CONTACT_MS&&!contacted){contacted=true;const hit=timing.contact();professor.userData.setExpression('fear',now/1000);showSpeech(hit.zone==='knee'?'무릎이야!':hit.zone==='ankle'?'발목이야!':'종강!');lives.textContent=Array.from({length:3},(_,i)=>i<hit.misses?'○':'●').join(' ');lives.setAttribute('aria-label',`남은 기회 ${3-hit.misses}번`);flash.position.copy(marker.position);flash.quaternion.copy(camera.quaternion);if(hit.phase==='success')finish(true,now);}
+   if(contacted){const reaction=Math.max(0,1-(age-KICK_V2_CONTACT_MS)/600);professor.position.y=reduced?0:Math.abs(Math.sin((age-KICK_V2_CONTACT_MS)*.016))*.12*reaction;professor.userData.limbs.legs[1].rotation.x=-.18*reaction;flash.material.opacity=Math.max(0,.9-(age-KICK_V2_CONTACT_MS)/180);}
+   if(age>=KICK_V2_ROUND_MS){shoe.visible=false;professor.position.y=0;professor.userData.limbs.legs[1].rotation.x=0;if(timing.state.phase==='failure')finish(false,now);else{timing.retry();kickStart=0;aimStart=now;speech.hidden=true;stopButton.disabled=false;instruction.hidden=false;professor.userData.setExpression('calm');}}
+  }
+  if(endingStart){const age=now-endingStart,t=reduced?1:Math.min(1,age/650),ease=t*t*(3-2*t);camera.position.lerpVectors(closeCamera,endCamera,ease);const look=closeTarget.clone().lerp(endTarget,ease);camera.lookAt(look);songi.rotation.y=Math.atan2(endCamera.x-songi.position.x,endCamera.z-songi.position.z);
+   if(timing.state.phase==='success'){songi.userData.animate?.(now/1000,'idle',0);songi.position.y=.03+(!reduced&&age<900?Math.abs(Math.sin(age/300*Math.PI))*.4:0);songi.userData.parts.arm0.rotation.z=-.75;songi.userData.parts.arm1.rotation.z=.75;}
+   else{songi.rotation.x=.18;songi.userData.parts.arm0.rotation.x=.15;songi.userData.parts.arm1.rotation.x=.15;}
+   const bubbleAnchor=new T.Vector3(0,4.45,0).applyMatrix4(professor.matrixWorld).project(camera);speech.style.left=`${Math.max(20,Math.min(80,(bubbleAnchor.x+1)*50))}%`;speech.style.top=`${Math.max(110,(1-bubbleAnchor.y)*.5*game.clientHeight)}px`;speech.style.transform='translate(-50%,-100%)';if(age>800)result.hidden=false;
+  }else{camera.position.copy(closeCamera);camera.lookAt(closeTarget);}
+  flash.material.opacity=endingStart?0:flash.material.opacity;renderer.render(scene,camera);frameId=requestAnimationFrame(tick);
+ }
+ frameId=requestAnimationFrame(tick);
+ const cleanup=()=>{active=false;cancelAnimationFrame(frameId);removeEventListener('resize',resize);removeEventListener('keydown',keydown);renderer.dispose();};addEventListener('pagehide',cleanup,{once:true});
+ return cleanup;
+}

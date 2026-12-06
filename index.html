@@ -45,8 +45,14 @@ function prepareExhale(group,seconds){const amount=Math.max(0,Math.min(1,seconds
 import { addMyungshinHall, addRearGate, addNorthSmokingArea } from './src/models/myungshin.js';
 import { createSookmyungHedge } from './src/models/sookmyung-hedge.js';
 if(/^\/classroom\/?$/.test(location.pathname)){
- const { startClassroom }=await import('./src/game/classroom.js');
- startClassroom(document.querySelector('#game'),{mode:new URLSearchParams(location.search).get('mode')});
+ const activityParams=new URLSearchParams(location.search);
+ if(activityParams.get('mode')==='kick'&&activityParams.get('version')!=='1'){
+  const {startClassroomKickV2}=await import('./src/game/classroom-kick-v2.js');
+  startClassroomKickV2(document.querySelector('#game'));
+ }else{
+  const {startClassroom}=await import('./src/game/classroom.js');
+  startClassroom(document.querySelector('#game'),{mode:activityParams.get('mode')});
+ }
 }else{
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('copy',e=>e.preventDefault());
@@ -190,10 +196,10 @@ classroomModal.style.cssText="width:min(calc(100% - 38px),320px);max-height:calc
 const classroomDialogStyle=document.createElement('style');
 classroomDialogStyle.textContent='.classroom-picker::backdrop{background:#443b5777;backdrop-filter:blur(3px)}.classroom-picker button{display:block;width:100%;min-height:44px;margin-top:8px;padding:10px;border:0;border-radius:13px;font:800 14px system-ui;cursor:pointer}.classroom-picker small{display:block;margin-top:3px;font-weight:600}.classroom-picker button:focus-visible{outline:2px solid #684384;outline-offset:3px}';
 document.head.append(classroomDialogStyle);classroomModal.className='classroom-picker';
-classroomModal.innerHTML=`<div aria-hidden="true" style="font-size:28px">🏫</div><h2 id="classroom-picker-title" style="margin:6px 0 12px;font-size:20px">오늘 강의 뭐 하지?</h2>
-<button type="button" data-classroom="enter" style="background:#ece2f5;color:#5f477b">🪄 강의실 부수기<small>배트로 책상과 의자를 부숴요.</small></button>
-<button type="button" data-classroom="kick" style="background:#76539c;color:white">🎉 종강이야!<small>교수님께 다가가 콕! 하고 종강해요.</small></button>
-<button type="button" data-classroom="cancel" autofocus style="background:transparent;color:#625670">아직 수업 중</button>`;
+classroomModal.innerHTML=`<div aria-hidden="true" style="font-size:28px">🏫</div><h2 id="classroom-picker-title" style="margin:6px 0 12px;font-size:20px">수업 끝내기</h2>
+<button type="button" data-classroom="enter" style="background:#ece2f5;color:#5f477b">강의실 부수기<small>배트로 책상과 의자를 부숴요.</small></button>
+<button type="button" data-classroom="kick" style="background:#76539c;color:white">종강이야!<small>교수님께 종강이라는 말을 들어보세요.</small></button>
+<button type="button" data-classroom="cancel" autofocus style="background:transparent;color:#625670">그냥 수업 듣기</button>`;
 game.append(classroomModal);
 function openClassroomPicker(){
  if(skyMode||!canEnterAction('classroom')||classroomModal.open)return;
@@ -211,7 +217,7 @@ classroomModal.addEventListener('click',event=>{
  const rect=classroomModal.getBoundingClientRect();
  const outside=event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom;
  if(action==='cancel'||(event.target===classroomModal&&outside))classroomModal.close();
- if(action==='enter'||action==='kick')location.assign(action==='kick'?'/classroom?mode=kick':'/classroom');
+ if(action==='enter'||action==='kick')location.assign(action==='kick'?'/classroom?mode=kick&version=2':'/classroom');
 });
 renderer.domElement.addEventListener('pointerdown',event=>{if(event.isPrimary)classroomPress={id:event.pointerId,x:event.clientX,y:event.clientY}});
 renderer.domElement.addEventListener('pointercancel',event=>{if(event.pointerId===classroomPress?.id)classroomPress=null});
