@@ -46,12 +46,12 @@ import { addMyungshinHall, addRearGate, addNorthSmokingArea } from './src/models
 import { createSookmyungHedge } from './src/models/sookmyung-hedge.js';
 if(/^\/classroom\/?$/.test(location.pathname)){
  const activityParams=new URLSearchParams(location.search);
- if(activityParams.get('mode')==='kick'&&activityParams.get('version')!=='1'){
+ if(activityParams.get('mode')==='kick'){
   const {startClassroomKickV2}=await import('./src/game/classroom-kick-v2.js');
   startClassroomKickV2(document.querySelector('#game'));
  }else{
   const {startClassroom}=await import('./src/game/classroom.js');
-  startClassroom(document.querySelector('#game'),{mode:activityParams.get('mode')});
+  startClassroom(document.querySelector('#game'));
  }
 }else{
 document.addEventListener('contextmenu',e=>e.preventDefault());

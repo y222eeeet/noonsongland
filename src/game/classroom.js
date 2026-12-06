@@ -1,7 +1,6 @@
 import chalkboardUrl from '../assets/classroom-chalkboard.webp';
 import { createClassroomWallMarks } from './classroom-wall-marks.js';
 import { sampleClassroomSwing } from './classroom-swing.js';
-import { KICK_CONTACT_MS, KICK_END_MS, kickPose, withinKickRange } from './classroom-kick.js';
 import { recordStamp, syncStampIdentity } from './stamp-storage.js';
 import { supabase } from '../lib/supabase.js';
 
@@ -16,9 +15,8 @@ import { createSongi } from '../models/songi.js';
 
 const isMobile=matchMedia('(hover:none) and (pointer:coarse)').matches;
 
-export function startClassroom(game,{mode}={}){
- const kickMode=mode==='kick',reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let kickStartedAt=null,kickLanded=false,kickReady=false;
+export function startClassroom(game){
+ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
  game.replaceChildren();
  const canvas=document.createElement('canvas'),back=document.createElement('button'),hint=document.createElement('div'),status=document.createElement('div'),joy=document.createElement('div'),stick=document.createElement('div'),resultActions=document.createElement('div');
  canvas.style.cssText='display:block;width:100%;height:100%;touch-action:none';
@@ -30,22 +28,6 @@ export function startClassroom(game,{mode}={}){
  resultActions.style.cssText="position:absolute;z-index:3;right:14px;bottom:max(24px,env(safe-area-inset-bottom));left:14px;display:none;gap:10px";resultActions.innerHTML=`<button data-result="campus" style="flex:1;padding:14px 10px;border:2px solid #fff;border-radius:16px;background:#fffaf8;color:#5f5473;font:800 14px ui-rounded,'Apple SD Gothic Neo',sans-serif;box-shadow:0 8px 20px #5c477733">캠퍼스로 돌아가기</button><button data-result="retry" style="flex:1;padding:14px 10px;border:2px solid #fff;border-radius:16px;background:#a98ad0;color:#fff;font:800 14px ui-rounded,'Apple SD Gothic Neo',sans-serif;box-shadow:0 8px 20px #5c477744">강의실 다시 부수기</button>`;
  status.setAttribute('role','status');
  game.append(canvas,back,hint,status,joy,resultActions);
- const kickButton=document.createElement('button'),objective=document.createElement('p');
- if(kickMode){
-  hint.textContent=isMobile?'조이스틱으로 이동 · 화면을 밀어 둘러보기':'WASD / 방향키로 이동 · 가까이 가면 Space';
-  hint.style.bottom=isMobile?'max(142px,calc(env(safe-area-inset-bottom) + 130px))':hint.style.bottom;
-  objective.textContent='종강이야! · 교수님께 다가가기';
-  objective.style.cssText="position:absolute;z-index:2;top:max(61px,calc(env(safe-area-inset-top) + 45px));left:14px;right:14px;width:max-content;max-width:calc(100% - 28px);margin:0 auto;padding:8px 13px;border-radius:999px;background:#fffaf4ed;color:#664781;font:800 13px ui-rounded,system-ui;text-align:center;pointer-events:none";
-  objective.setAttribute('role','status');
-  status.style.cssText+=";top:max(7%,calc(env(safe-area-inset-top) + 22px));left:50%;right:auto;width:max-content;max-width:calc(100% - 28px);transform:translateX(-50%);padding:8px 16px;border:1px solid white;border-radius:999px;background:#fffaf1f2;box-shadow:0 6px 18px #52366c26";
-  resultActions.style.cssText+=';max-width:460px;margin-inline:auto';
-  kickButton.type='button';kickButton.hidden=true;
-  kickButton.textContent=isMobile?'🦶 콕 차기':'🦶 콕 차기 · Space';
-  kickButton.style.cssText="position:absolute;z-index:3;right:18px;bottom:max(31px,calc(env(safe-area-inset-bottom) + 15px));min-height:48px;padding:10px 15px;border:2px solid #fff;border-radius:999px;background:#76539c;color:white;font:800 15px ui-rounded,system-ui;box-shadow:0 5px 16px #5f437755";
-  resultActions.querySelector('[data-result=retry]').textContent='한 번 더!';
-  game.append(objective,kickButton);
-  kickButton.addEventListener('click',()=>beginKick(performance.now()));
- }
  back.addEventListener('click',()=>location.assign('/'));
  resultActions.addEventListener('click',event=>{const action=event.target.closest('button')?.dataset.result;if(action==='campus')location.assign('/');if(action==='retry')location.reload()});
 
@@ -145,14 +127,14 @@ export function startClassroom(game,{mode}={}){
  for(const z of [-10,-4,2,8])for(const x of [-15,-5,5,15])desk(x,z);
  const podium=destructible(new T.Group(),{x:0,z:-13.4,w:2.25,d:1.25});podium.position.set(0,0,-13.4);scene.add(podium);add(new T.BoxGeometry(4.1,1.65,1.85),wood,0,.82,0,podium);add(new T.BoxGeometry(4.35,.2,2.05),cream,0,1.73,0,podium);
  const professor=createProfessor(Math.random()<.5?'woman':'man');
- professor.position.set(podium.position.x,0,kickMode?-9.5:(podium.position.z+board.position.z)/2);
+ professor.position.set(podium.position.x,0,(podium.position.z+board.position.z)/2);
  scene.add(professor);
  const professorStart=professor.position.clone();
  const professorTarget=new T.Vector3(17.25,0,-15.3);
  let professorRunStartedAt=0;
  let swingCount=0,professorPhase='waiting',won=false,victoryStartedAt=0,resultShown=false;
  // Start in the centre aisle: between desk columns 2/3 and chair rows 2/3.
- const songi=createSongi();songi.position.set(0,.05,kickMode?-.5:1);songi.rotation.y=Math.PI;scene.add(songi);songi.userData.animate?.(0,'idle',0);
+ const songi=createSongi();songi.position.set(0,.05,1);songi.rotation.y=Math.PI;scene.add(songi);songi.userData.animate?.(0,'idle',0);
  const downLength=200,returnLength=500,joinLength=70,batTip=3.645;
  const swingLength=downLength+returnLength,downEnd=.69;
  const swingArm=songi.userData.parts.arm1,beltArm=songi.userData.parts.arm0;
@@ -163,7 +145,7 @@ export function startClassroom(game,{mode}={}){
  const bat=new T.Group();
  add(new T.CylinderGeometry(.115,.135,.54,12),mat('#705043'),0,0,0,bat);
  add(new T.CylinderGeometry(.25,.125,batTip-.26,12),mat('#c99361'),0,(batTip+.26)/2,0,bat);
- songi.add(bat);bat.visible=!kickMode;
+ songi.add(bat);
  const axis=new T.Vector3(0,1,0),gripPoint=new T.Vector3(),direction=new T.Vector3();
  const reach=new T.Vector3(),handCenter=new T.Vector3();
  const idleGrip=new T.Vector3(.97,1.9,1.19),idleDirection=new T.Vector3(),idlePalm=new T.Vector3(-.94,1.74,1.24);
@@ -297,68 +279,19 @@ export function startClassroom(game,{mode}={}){
   professor.position.addScaledVector(professorDirection,dt*7.5);
   poseProfessorRun(professor,(now-professorRunStartedAt)/1000,Math.atan2(professorDirection.x,professorDirection.z));
  }
- const kickOrigin=new T.Vector3(),kickTarget=new T.Vector3(),kickCamera=new T.Vector3();
- function canKick(){return kickMode&&!won&&kickStartedAt===null&&withinKickRange(songi.position,professor.position);}
- function beginKick(now){
-  if(!canKick())return;
-  kickStartedAt=now;kickButton.hidden=true;objective.hidden=true;hint.hidden=true;joy.style.display='none';
-  kickOrigin.copy(songi.position);
-  songi.rotation.y=Math.atan2(professor.position.x-kickOrigin.x,professor.position.z-kickOrigin.z);
-  // A side view keeps Songi's whole pose and the professor's reaction in frame.
-  kickTarget.copy(kickOrigin).lerp(professorStart,.5);kickTarget.y=1.85;
-  const distance=camera.aspect<.65?15.75:11;
-  kickCamera.copy(kickTarget).add(new T.Vector3(distance,4.1,1.25));
-  professor.userData.setExpression('worried',now/1000);
- }
- function updateKick(now){
-  if(!kickMode)return;
-  if(kickStartedAt===null){
-   const ready=canKick();
-   if(ready!==kickReady){
-    kickReady=ready;kickButton.hidden=!ready;
-    objective.textContent=ready?'교수님, 저 종강할게요!':'종강이야! · 교수님께 다가가기';
-   }
-   return;
-  }
-  if(won)return;
-  const age=now-kickStartedAt,pose=kickPose(age),parts=songi.userData.parts;
-  parts.leg0.rotation.x=pose.leg;parts.arm0.rotation.x=pose.arms;parts.arm1.rotation.x=-pose.arms;
-  songi.position.copy(kickOrigin).addScaledVector(forward.set(Math.sin(songi.rotation.y),0,Math.cos(songi.rotation.y)),pose.lunge);
-  professor.position.y=pose.recoil*.36;professor.position.z=professorStart.z-pose.recoil*.48;
-  professor.rotation.x=-pose.recoil*.34;
-  if(age>=KICK_CONTACT_MS&&!kickLanded){
-   kickLanded=true;professor.userData.setExpression('fear',now/1000);
-   const spark=professor.position.clone();spark.y=-.42;spark.z+=.65;
-   impact(spark,'#f6c66f',now);
-   if(!reduceMotion){shakeStrength=.14;shakeUntil=now+160;}
-   status.hidden=false;status.textContent='앗!';
-  }
-  if(age>=KICK_END_MS)finish(now,'kick');
- }
  function finish(now,id){
   won=true;victoryStartedAt=now;status.hidden=false;hint.hidden=true;back.hidden=true;
   recordStamp(id,stampPlayerId);void stampIdentity?.then(()=>syncStampIdentity(stampPlayerId));
-  if(id==='kick'){
-   status.textContent='🎉 종강이야!';
-   songi.rotation.y=Math.atan2(kickCamera.x-songi.position.x,kickCamera.z-songi.position.z);
-   professor.userData.setExpression('calm');
-   if(!reduceMotion){
-    const spark=songi.position.clone();spark.y=1.6;
-    impact(spark,'#e6bdff',now);impact(spark,'#ffcf75',now);
-   }
-   camera.position.copy(kickCamera);camera.lookAt(kickTarget);
-  }else{
    status.textContent='강의실 파괴 성공!';
    songi.rotation.y=0;
    const {x,y,z}=songi.position;
    camera.position.set(x,y+6.4,z+12);
    victoryLookTarget.set(x,y+2.05,z);camera.lookAt(victoryLookTarget);
    revealOnlyBlockingWall(camera.position,victoryLookTarget);
-  }
  }
  addEventListener('keydown',event=>{
   if(event.code==='Space'&&!event.target.closest?.('button')){
-   event.preventDefault();if(!event.repeat){if(kickMode)beginKick(performance.now());else swing();}
+   event.preventDefault();if(!event.repeat){swing();}
   }
   if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(event.code)){keys[event.code]=true;event.preventDefault();}
  });
@@ -366,7 +299,7 @@ export function startClassroom(game,{mode}={}){
  addEventListener('blur',()=>{Object.keys(keys).forEach(key=>keys[key]=false);moveVector.set(0,0);stick.style.transform='';joyPointer=null;canvasPress=null;});
  canvas.addEventListener('pointerdown',event=>{canvasPress={x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,dragged:false}});
  canvas.addEventListener('pointermove',event=>{if(!isMobile||!canvasPress)return;const dx=event.clientX-canvasPress.lastX,dy=event.clientY-canvasPress.lastY;if(Math.hypot(event.clientX-canvasPress.x,event.clientY-canvasPress.y)>8)canvasPress.dragged=true;if(canvasPress.dragged){mobileYaw-=dx*.008;mobilePitch=Math.max(-.28,Math.min(.45,mobilePitch-dy*.006));canvasPress.lastX=event.clientX;canvasPress.lastY=event.clientY}});
- canvas.addEventListener('pointerup',event=>{if(!isMobile||!canvasPress||canvasPress.dragged||kickMode){canvasPress=null;return}const rect=canvas.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects([...classroomWalls,...destructibles.filter(object=>!object.userData.destroyed)],true)[0];swing(hit?.point);canvasPress=null});
+ canvas.addEventListener('pointerup',event=>{if(!isMobile||!canvasPress||canvasPress.dragged){canvasPress=null;return}const rect=canvas.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects([...classroomWalls,...destructibles.filter(object=>!object.userData.destroyed)],true)[0];swing(hit?.point);canvasPress=null});
  canvas.addEventListener('pointercancel',()=>{canvasPress=null;});
  joy.addEventListener('pointerdown',event=>{joyPointer=event.pointerId;joy.setPointerCapture(event.pointerId)});joy.addEventListener('pointermove',event=>{if(event.pointerId!==joyPointer)return;const rect=joy.getBoundingClientRect();let x=(event.clientX-(rect.left+rect.width/2))/42,z=(event.clientY-(rect.top+rect.height/2))/42;const length=Math.hypot(x,z);if(length>1){x/=length;z/=length}moveVector.set(x,z);stick.style.transform=`translate(${x*27}px,${z*27}px)`});['pointerup','pointercancel'].forEach(type=>joy.addEventListener(type,event=>{if(event.pointerId===joyPointer){joyPointer=null;moveVector.set(0,0);stick.style.transform=''}}));
  const clock=new T.Clock();function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04),now=performance.now();
@@ -380,18 +313,18 @@ export function startClassroom(game,{mode}={}){
    shakeStrength=Math.min(.38,.14+pendingHits.length*.07);shakeUntil=now+260;
    pendingHits=[];
   }
-  if(!kickMode&&!won&&victoryTargets.every(object=>object.userData.destroyed))finish(now,'classroom');
+  if(!won&&victoryTargets.every(object=>object.userData.destroyed))finish(now,'classroom');
   if(!won&&swingingUntil>0&&now>=swingingUntil&&queuedSwing){
    const {target}=queuedSwing;queuedSwing=null;
    startSwing(target,now,0);
   }
   const swingActive=!won&&now<swingingUntil;
   const celebrationAge=now-victoryStartedAt;
-  const celebrating=won&&celebrationAge<(kickMode?1750:5000);
-  if(won&&!celebrating&&!resultShown){resultShown=true;resultActions.style.display='flex';joy.style.display='none';if(kickMode)resultActions.querySelector('[data-result=retry]').focus({preventScroll:true});}
+  const celebrating=won&&celebrationAge<5000;
+  if(won&&!celebrating&&!resultShown){resultShown=true;resultActions.style.display='flex';joy.style.display='none';}
   let walking=false;
-  if(!won&&kickStartedAt===null&&!paused&&!swingActive&&isMobile&&moveVector.lengthSq()>.006){const dx=-Math.cos(mobileYaw)*moveVector.x-Math.sin(mobileYaw)*moveVector.y,dz=Math.sin(mobileYaw)*moveVector.x-Math.cos(mobileYaw)*moveVector.y;forward.set(dx,0,dz).normalize();songi.rotation.y=Math.atan2(forward.x,forward.z);candidate.copy(songi.position).addScaledVector(forward,dt*4.2);if(canOccupy(candidate.x,candidate.z)){songi.position.copy(candidate);walking=true}}
-  if(!won&&kickStartedAt===null&&!paused&&!swingActive&&!isMobile){const turn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0),drive=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);songi.rotation.y+=turn*dt*2.5;if(Math.abs(drive)>.01){forward.set(Math.sin(songi.rotation.y),0,Math.cos(songi.rotation.y));candidate.copy(songi.position).addScaledVector(forward,drive*dt*4.2);if(canOccupy(candidate.x,candidate.z)){songi.position.copy(candidate);walking=true}}}
+  if(!won&&!paused&&!swingActive&&isMobile&&moveVector.lengthSq()>.006){const dx=-Math.cos(mobileYaw)*moveVector.x-Math.sin(mobileYaw)*moveVector.y,dz=Math.sin(mobileYaw)*moveVector.x-Math.cos(mobileYaw)*moveVector.y;forward.set(dx,0,dz).normalize();songi.rotation.y=Math.atan2(forward.x,forward.z);candidate.copy(songi.position).addScaledVector(forward,dt*4.2);if(canOccupy(candidate.x,candidate.z)){songi.position.copy(candidate);walking=true}}
+  if(!won&&!paused&&!swingActive&&!isMobile){const turn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0),drive=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);songi.rotation.y+=turn*dt*2.5;if(Math.abs(drive)>.01){forward.set(Math.sin(songi.rotation.y),0,Math.cos(songi.rotation.y));candidate.copy(songi.position).addScaledVector(forward,drive*dt*4.2);if(canOccupy(candidate.x,candidate.z)){songi.position.copy(candidate);walking=true}}}
   songi.userData.animate?.(now/1000,celebrating?'win':'idle',0);const parts=songi.userData.parts,walkSwing=walking?Math.sin(now*.011)*.55:0;parts.arm0.rotation.x=parts.leg1.rotation.x=walkSwing;parts.arm1.rotation.x=parts.leg0.rotation.x=-walkSwing;
   const remainingPause=releaseAt?T.MathUtils.clamp(releaseAt-now,0,hitStop):0;
   const swingElapsed=T.MathUtils.clamp(swingLength-(swingingUntil-now-remainingPause),0,swingLength);
@@ -408,7 +341,7 @@ export function startClassroom(game,{mode}={}){
    direction.lerp(fromDirection,1-enter).normalize();
    leftGrip=T.MathUtils.lerp(fromLeftGrip,1,enter);
    renderBatPose();
-  }else if(!won&&!kickMode){
+  }else if(!won){
    if(leftGrip===1&&recoveringAt===null)recoveringAt=now;
    const recovery=recoveringAt===null?1:T.MathUtils.smoothstep(now-recoveringAt,0,joinLength);
    sampleClassroomSwing(1,gripPoint,direction);
@@ -435,14 +368,14 @@ export function startClassroom(game,{mode}={}){
   if(celebrating){
    const jumpPeriod=300,jumpCount=3;
    const bounce=celebrationAge<jumpPeriod*jumpCount?Math.sin(Math.PI*(celebrationAge%jumpPeriod)/jumpPeriod)*.62:0;
-   songi.position.y=.05+(reduceMotion?0:bounce);championBelt.visible=!kickMode;
+   songi.position.y=.05+(reduceMotion?0:bounce);championBelt.visible=true;
    swingArm.rotation.set(-.46,0,.78);beltArm.rotation.set(-.52,0,-.72);
    parts.leg0.rotation.x=.14;parts.leg1.rotation.x=-.14;
 
   }else{
    songi.position.y=.05;championBelt.visible=false;parts.arm0.rotation.z=parts.arm1.rotation.z=0;
   }
-  if(won&&!kickMode){
+  if(won){
    hand.position.copy(restHand);palm.position.copy(restPalm);
    hand.quaternion.copy(restHandRotation);palm.quaternion.copy(restPalmRotation);
    hand.scale.y=palm.scale.y=1;
@@ -463,13 +396,7 @@ export function startClassroom(game,{mode}={}){
   for(const object of destructibles)if(object.userData.destroyed){const age=(now-object.userData.destroyedAt)/1000;object.rotation.z+=dt*7;object.position.y=Math.max(-1.4,object.position.y-dt*5);object.scale.setScalar(Math.max(.1,1-age*.7));}updateProfessor(now,dt);updateImpacts(now,dt);
   if(!won){
    if(camera.fov!==48){camera.fov=48;camera.updateProjectionMatrix()}
-   const yaw=isMobile?mobileYaw:songi.rotation.y;cameraForward.set(Math.sin(yaw),0,Math.cos(yaw));camera.position.copy(songi.position).addScaledVector(cameraForward,kickMode?-11:-17);camera.position.y+=kickMode?13:21;const shake=Math.max(0,(shakeUntil-now)/260)*shakeStrength;if(shake){camera.position.x+=Math.sin(now*.19)*shake;camera.position.y+=Math.cos(now*.27)*shake*.7;camera.position.z+=Math.sin(now*.31)*shake*.5}camera.lookAt(songi.position.x,songi.position.y+(kickMode?3.4:6.2)+mobilePitch*14,songi.position.z);
-  }
-  updateKick(now);
-  if(!won&&kickStartedAt!==null){
-   const shake=Math.max(0,(shakeUntil-now)/260)*shakeStrength;
-   camera.position.copy(kickCamera);camera.position.y+=Math.sin(now*.22)*shake;
-   camera.lookAt(kickTarget);
+   const yaw=isMobile?mobileYaw:songi.rotation.y;cameraForward.set(Math.sin(yaw),0,Math.cos(yaw));camera.position.copy(songi.position).addScaledVector(cameraForward,-17);camera.position.y+=21;const shake=Math.max(0,(shakeUntil-now)/260)*shakeStrength;if(shake){camera.position.x+=Math.sin(now*.19)*shake;camera.position.y+=Math.cos(now*.27)*shake*.7;camera.position.z+=Math.sin(now*.31)*shake*.5}camera.lookAt(songi.position.x,songi.position.y+6.2+mobilePitch*14,songi.position.z);
   }
   wallMarks.syncOpacity();
   renderer.render(scene,camera);
