@@ -40,12 +40,13 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const kickingLeg=songi.userData.parts.leg1.clone(true);
  kickingLeg.position.set(0,0,0);kickingLeg.rotation.set(0,0,0);shoe.add(kickingLeg);
  const kickOutfit=new T.Group();scene.add(kickOutfit);
- const dress=songi.userData.parts.body.clone();dress.position.set(0,.59,.8);kickOutfit.add(dress);
+ const dress=songi.userData.parts.body.clone();dress.position.set(0,.55,.62);kickOutfit.add(dress);
  const sourceHem=songi.children.find(child=>child.isMesh&&child.geometry.type==='TorusGeometry'&&Math.abs(child.position.y-1.1)<.001);
- if(sourceHem){const hem=sourceHem.clone();hem.position.set(0,.04,.8);kickOutfit.add(hem);}
+ if(sourceHem){const hem=sourceHem.clone();hem.position.set(0,0,.62);kickOutfit.add(hem);}
  const standingLeg=songi.userData.parts.leg0.clone(true);
- standingLeg.position.set(0,0,.8);standingLeg.rotation.set(0,Math.PI,0);kickOutfit.add(standingLeg);
- const sourceFoot=new T.Vector3(0,-.72,.095),contactOffset=new T.Vector3(),contactRotation=new T.Quaternion(),restRotation=new T.Quaternion(),chamberRotation=new T.Quaternion(),sideTurn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-1.15);
+ standingLeg.position.set(0,0,.62);standingLeg.rotation.set(0,Math.PI,0);kickOutfit.add(standingLeg);
+ const toeForward=new T.Vector3(0,0,-1),toeWorldRotation=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI),inverseHip=new T.Quaternion(),toeOffset=new T.Vector3();
+ const sourceFoot=new T.Vector3(0,-.72,0),contactOffset=new T.Vector3(),contactRotation=new T.Quaternion(),restRotation=new T.Quaternion(),chamberRotation=new T.Quaternion(),sideTurn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-1.15);
  function poseKick(age,targetY){
   const dy=targetY-.94,dx=.12,dz=-Math.sqrt(Math.max(.01,sourceFoot.lengthSq()-dy*dy-dx*dx));
   contactOffset.set(dx,dy,dz);contactRotation.setFromUnitVectors(sourceFoot.clone().normalize(),contactOffset.clone().normalize());
@@ -57,8 +58,12 @@ export function startClassroomKickV2(game,{preview=false}={}){
   else if(age<=800)shoe.quaternion.slerpQuaternions(chamberRotation,contactRotation,T.MathUtils.smoothstep(age,240,KICK_V2_CONTACT_MS));
   else if(age<1120)shoe.quaternion.slerpQuaternions(contactRotation,chamberRotation,T.MathUtils.smoothstep(age,800,1120));
   else shoe.quaternion.slerpQuaternions(chamberRotation,restRotation,T.MathUtils.smoothstep(age,1120,1450));
-  const lift=age<800?T.MathUtils.smoothstep(age,120,240):1-T.MathUtils.smoothstep(age,1120,1450);
-  kickingLeg.children[1].rotation.x=Math.PI/2*lift;
+  // Keep the original slipper's long toe ahead of the ankle, facing the professor.
+  inverseHip.copy(shoe.quaternion).invert();
+  const slipper=kickingLeg.children[1];
+  slipper.quaternion.copy(inverseHip).multiply(toeWorldRotation);
+  toeOffset.copy(toeForward).applyQuaternion(inverseHip).multiplyScalar(.095);
+  slipper.position.set(0,-.72,0).add(toeOffset);
   kickOutfit.position.copy(shoe.position);
  }
  let previewMode='basic',previewStarted=0;
