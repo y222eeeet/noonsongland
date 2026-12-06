@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {createProfessor} from '../models/professor.js';
 import {createSongi} from '../models/songi.js';
+import {clapSledRider,resetSledClap} from '../models/sled.js';
+import {createSledParty} from '../models/sled-party.js';
 import {recordStamp,syncStampIdentity} from './stamp-storage.js';
 import {supabase} from '../lib/supabase.js';
 import {createKickTimingGame,targetPosition,TARGET_MIN_Y,TARGET_MAX_Y,KICK_V2_CONTACT_MS,KICK_V2_ROUND_MS} from './classroom-kick-v2-timing.js';
@@ -23,6 +25,7 @@ export function startClassroomKickV2(game){
  const board=new T.Mesh(new T.BoxGeometry(4,1.8,.12),mat('#526d61'));board.position.set(0,2.9,-1.34);scene.add(board);
  const woman=Math.random()<.5,professor=createProfessor(woman?'woman':'man'),targetMaxY=woman?.74:TARGET_MAX_Y;scene.add(professor);
  const songi=createSongi();songi.position.set(-1.7,.03,1.8);songi.rotation.y=Math.PI;songi.visible=false;scene.add(songi);
+ const party=createSledParty(songi);
  // The moving marker and boundaries use the same heights as the timing rules.
  const boundaries=new T.Group();scene.add(boundaries);
  const lineMat=new T.LineBasicMaterial({color:'#fff4cf',transparent:true,opacity:.95,depthTest:false});
@@ -48,7 +51,7 @@ export function startClassroomKickV2(game){
  const keydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)stop();}};addEventListener('keydown',keydown);
  ui.querySelector('[data-retry]').onclick=()=>location.reload();
  function finish(success,now){endingStart=now;stopButton.hidden=true;instruction.hidden=true;marker.visible=false;boundaries.visible=false;songi.visible=true;shoe.visible=false;fitEnding();
-  if(success){showSpeech('종강!');recordStamp('kick',playerId);}
+  if(success){showSpeech('종강이야!');recordStamp('kick',playerId);}
   else showSpeech('학생 F입니다!');
  }
  function tick(now){if(!active)return;const state=timing.state;
@@ -56,12 +59,12 @@ export function startClassroomKickV2(game){
   marker.position.set(.52,TARGET_MIN_Y+position*(targetMaxY-TARGET_MIN_Y),.31);marker.quaternion.copy(camera.quaternion);
   if(kickStart&&!endingStart){const age=now-kickStart,targetY=TARGET_MIN_Y+state.position*(targetMaxY-TARGET_MIN_Y),reach=Math.min(1,Math.max(0,(age-100)/200)),returning=Math.min(1,Math.max(0,(age-400)/350));const extension=reach*(1-returning);
    shoe.position.set(.245,.25+(targetY-.25)*extension,2.2-1.62*extension);shoe.rotation.x=-.16*Math.sin(Math.PI*extension);
-   if(age>=KICK_V2_CONTACT_MS&&!contacted){contacted=true;const hit=timing.contact();professor.userData.setExpression('fear',now/1000);showSpeech(hit.zone==='knee'?'무릎이야!':hit.zone==='ankle'?'발목이야!':'종강!');lives.textContent=Array.from({length:3},(_,i)=>i<hit.misses?'○':'●').join(' ');lives.setAttribute('aria-label',`남은 기회 ${3-hit.misses}번`);flash.position.copy(marker.position);flash.quaternion.copy(camera.quaternion);if(hit.phase==='success')finish(true,now);}
+   if(age>=KICK_V2_CONTACT_MS&&!contacted){contacted=true;const hit=timing.contact();professor.userData.setExpression('fear',now/1000);showSpeech(hit.zone==='knee'?'무릎이야!':hit.zone==='ankle'?'발목이야!':'종강이야!');lives.textContent=Array.from({length:3},(_,i)=>i<hit.misses?'○':'●').join(' ');lives.setAttribute('aria-label',`남은 기회 ${3-hit.misses}번`);flash.position.copy(marker.position);flash.quaternion.copy(camera.quaternion);if(hit.phase==='success')finish(true,now);}
    if(contacted){const reaction=Math.max(0,1-(age-KICK_V2_CONTACT_MS)/600);professor.position.y=reduced?0:Math.abs(Math.sin((age-KICK_V2_CONTACT_MS)*.016))*.12*reaction;professor.userData.limbs.legs[1].rotation.x=-.18*reaction;flash.material.opacity=Math.max(0,.9-(age-KICK_V2_CONTACT_MS)/180);}
    if(age>=KICK_V2_ROUND_MS){shoe.visible=false;professor.position.y=0;professor.userData.limbs.legs[1].rotation.x=0;if(timing.state.phase==='failure')finish(false,now);else{timing.retry();kickStart=0;aimStart=now;speech.hidden=true;stopButton.disabled=false;instruction.hidden=false;professor.userData.setExpression('calm');}}
   }
   if(endingStart){const age=now-endingStart,t=reduced?1:Math.min(1,age/650),ease=t*t*(3-2*t);camera.position.lerpVectors(closeCamera,endCamera,ease);const look=closeTarget.clone().lerp(endTarget,ease);camera.lookAt(look);songi.rotation.y=Math.atan2(endCamera.x-songi.position.x,endCamera.z-songi.position.z);
-   if(timing.state.phase==='success'){songi.userData.animate?.(now/1000,'idle',0);songi.position.y=.03+(!reduced&&age<900?Math.abs(Math.sin(age/300*Math.PI))*.4:0);songi.userData.parts.arm0.rotation.z=-.75;songi.userData.parts.arm1.rotation.z=.75;}
+   if(timing.state.phase==='success'){songi.userData.animate?.(now/1000,age<3000?'win':'idle',0);songi.position.y=.03;if(age<3000)clapSledRider(songi.userData.parts,age/1000);else resetSledClap(songi.userData.parts);party.update(reduced?-1:age/1000);}
    else{songi.rotation.x=.18;songi.userData.parts.arm0.rotation.x=.15;songi.userData.parts.arm1.rotation.x=.15;}
    const bubbleAnchor=new T.Vector3(0,4.45,0).applyMatrix4(professor.matrixWorld).project(camera);speech.style.left=`${Math.max(20,Math.min(80,(bubbleAnchor.x+1)*50))}%`;speech.style.top=`${Math.max(110,(1-bubbleAnchor.y)*.5*game.clientHeight)}px`;speech.style.transform='translate(-50%,-100%)';if(age>800)result.hidden=false;
   }else{camera.position.copy(closeCamera);camera.lookAt(closeTarget);}
