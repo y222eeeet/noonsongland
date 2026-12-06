@@ -196,10 +196,10 @@ classroomModal.style.cssText="width:min(calc(100% - 38px),320px);max-height:calc
 const classroomDialogStyle=document.createElement('style');
 classroomDialogStyle.textContent='.classroom-picker::backdrop{background:#443b5777;backdrop-filter:blur(3px)}.classroom-picker button{display:block;width:100%;min-height:44px;margin-top:8px;padding:10px;border:0;border-radius:13px;font:800 14px system-ui;cursor:pointer}.classroom-picker small{display:block;margin-top:3px;font-weight:600}.classroom-picker button:focus-visible{outline:2px solid #684384;outline-offset:3px}';
 document.head.append(classroomDialogStyle);classroomModal.className='classroom-picker';
-classroomModal.innerHTML=`<div aria-hidden="true" style="font-size:28px">🏫</div><h2 id="classroom-picker-title" style="margin:6px 0 12px;font-size:20px">수업 끝내기</h2>
-<button type="button" data-classroom="enter" style="background:#ece2f5;color:#5f477b">강의실 부수기<small>배트로 책상과 의자를 부숴요.</small></button>
-<button type="button" data-classroom="kick" style="background:#76539c;color:white">종강이야!<small>교수님께 종강이라는 말을 들어보세요.</small></button>
-<button type="button" data-classroom="cancel" autofocus style="background:transparent;color:#625670">그냥 수업 듣기</button>`;
+classroomModal.innerHTML=`<div aria-hidden="true" style="font-size:28px">🏫</div><h2 id="classroom-picker-title" style="margin:6px 0 12px;font-size:20px">등교하기</h2>
+<button type="button" data-classroom="enter" style="background:#ece2f5;color:#5f477b">강의실 부수기 미니게임<small>배트로 책상과 의자를 부수자.</small></button>
+<button type="button" data-classroom="kick" style="background:#76539c;color:white">종강이차기 미니게임<small>교수님 정강이 차고 종강하자.</small></button>
+<button type="button" data-classroom="cancel" autofocus style="background:transparent;color:#625670">출튀하기</button>`;
 game.append(classroomModal);
 function openClassroomPicker(){
  if(skyMode||!canEnterAction('classroom')||classroomModal.open)return;
