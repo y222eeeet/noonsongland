@@ -199,7 +199,7 @@ document.head.append(classroomDialogStyle);classroomModal.className='classroom-p
 classroomModal.innerHTML=`<div aria-hidden="true" style="font-size:28px">🏫</div><h2 id="classroom-picker-title" style="margin:6px 0 12px;font-size:20px">등교하기</h2>
 <button type="button" data-classroom="enter" style="background:#ece2f5;color:#5f477b">강의실 부수기 미니게임<small>배트로 책상과 의자를 부수자.</small></button>
 <button type="button" data-classroom="kick" style="background:#76539c;color:white">종강이차기 미니게임<small>교수님 정강이 차고 종강하자.</small></button>
-<button type="button" data-classroom="cancel" autofocus style="background:transparent;color:#625670">출튀하기</button>`;
+<button type="button" data-classroom="cancel" autofocus style="background:transparent;color:#625670;font-weight:400">출튀하기</button>`;
 game.append(classroomModal);
 function openClassroomPicker(){
  if(skyMode||!canEnterAction('classroom')||classroomModal.open)return;
