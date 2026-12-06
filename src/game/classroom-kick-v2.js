@@ -45,14 +45,20 @@ export function startClassroomKickV2(game,{preview=false}={}){
  if(sourceHem){const hem=sourceHem.clone();hem.position.set(0,.04,.8);kickOutfit.add(hem);}
  const standingLeg=songi.userData.parts.leg0.clone(true);
  standingLeg.position.set(0,0,.8);standingLeg.rotation.set(0,Math.PI,0);kickOutfit.add(standingLeg);
- const sourceFoot=new T.Vector3(0,-.72,.095),contactOffset=new T.Vector3(),contactRotation=new T.Quaternion(),restRotation=new T.Quaternion();
+ const sourceFoot=new T.Vector3(0,-.72,.095),contactOffset=new T.Vector3(),contactRotation=new T.Quaternion(),restRotation=new T.Quaternion(),chamberRotation=new T.Quaternion(),sideTurn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-1.15);
  function poseKick(age,targetY){
   const dy=targetY-.94,dx=.12,dz=-Math.sqrt(Math.max(.01,sourceFoot.lengthSq()-dy*dy-dx*dx));
   contactOffset.set(dx,dy,dz);contactRotation.setFromUnitVectors(sourceFoot.clone().normalize(),contactOffset.clone().normalize());
-  const reach=T.MathUtils.smoothstep(age,120,KICK_V2_CONTACT_MS),returning=T.MathUtils.smoothstep(age,800,1300),extension=reach*(1-returning);
+  // Lift once into a chambered pose, then sweep sideways around the hip.
+  // Keep the ankle angle steady through the strike instead of pointing the toe.
+  chamberRotation.copy(sideTurn).multiply(contactRotation);
   shoe.position.set(.54,targetY,.58).sub(contactOffset);
-  shoe.quaternion.slerpQuaternions(restRotation,contactRotation,extension);
-  kickingLeg.children[1].rotation.x=-Math.PI/2*extension;
+  if(age<240)shoe.quaternion.slerpQuaternions(restRotation,chamberRotation,T.MathUtils.smoothstep(age,30,240));
+  else if(age<=800)shoe.quaternion.slerpQuaternions(chamberRotation,contactRotation,T.MathUtils.smoothstep(age,240,KICK_V2_CONTACT_MS));
+  else if(age<1120)shoe.quaternion.slerpQuaternions(contactRotation,chamberRotation,T.MathUtils.smoothstep(age,800,1120));
+  else shoe.quaternion.slerpQuaternions(chamberRotation,restRotation,T.MathUtils.smoothstep(age,1120,1450));
+  const lift=age<800?T.MathUtils.smoothstep(age,120,240):1-T.MathUtils.smoothstep(age,1120,1450);
+  kickingLeg.children[1].rotation.x=Math.PI/2*lift;
   kickOutfit.position.copy(shoe.position);
  }
  let previewMode='basic',previewStarted=0;
