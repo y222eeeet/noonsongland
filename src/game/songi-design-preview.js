@@ -81,17 +81,20 @@ function createEntry(item){
  if(item.id==='sled'){entry.sled=createSled();group.add(entry.sled);}
  return entry;
 }
-function setCamera(){
+function setCamera(preserveAngle=false){
  if(!current||current.id==='kick')return;
+ const direction=camera.position.clone().sub(controls.target).normalize();
  const horizontal=['sleep','swim','roll'].includes(current.id),target=view==='face'?active.avatar.userData.parts.face.getWorldPosition(new T.Vector3()):horizontal?new T.Vector3(0,.9,-1.4):new T.Vector3(0,2.25,0);
  const wide=current.id.startsWith('bat-')||current.id.startsWith('bed-')?16:13;
  const distance=view==='face'?Math.max(6.5,4.7/camera.aspect):Math.max(wide,9/camera.aspect);
  const yaw=angle==='side'?Math.PI/2:angle==='quarter'?.5:0;
- controls.target.copy(target);camera.position.copy(target).add(new T.Vector3(Math.sin(yaw)*distance,distance*(horizontal?.55:.10),Math.cos(yaw)*distance));controls.update();
+ const offset=preserveAngle&&direction.lengthSq()>0?direction.multiplyScalar(distance):new T.Vector3(Math.sin(yaw)*distance,distance*(horizontal?.55:.10),Math.cos(yaw)*distance);
+ controls.target.copy(target);camera.position.copy(target).add(offset);controls.update();
  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
  document.querySelectorAll('[data-angle]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.angle===angle)));
 }
 function select(item){
+ const preserveAngle=!!current;
  current=item;time=0;event++;paused=false;pauseButton.textContent='일시정지';view=item.view;
  for(const entry of cache.values())entry.group.visible=false;
  iframe?.remove();iframe=null;renderer.domElement.hidden=item.id==='kick';
@@ -102,19 +105,20 @@ function select(item){
  document.querySelector('#note').textContent=item.id==='kick'?'기본 / 타격 / 동작 재생 / 실패 엔딩을 게임 프리뷰 안에서 선택하세요.':item.id==='teary'?'새 울상 시안 · 아직 게임에 적용 전':item.id==='oldcry'?'현재 실패 엔딩의 표정과 비교용':item.id==='bat-hit'?'현재 강의실의 타격 궤적 · 내려치기 0.2초 / 복귀 0.5초':'드래그로 각도를 바꾸거나 아래 시점 버튼으로 비교하세요.';
  for(const [id,b] of buttons)b.setAttribute('aria-pressed',String(item.id===id));
  for(const element of document.querySelectorAll('.controls,.timeline'))element.hidden=item.id==='kick';
- setCamera();
+ setCamera(preserveAngle);
 }
 for(const category of new Set(items.map(i=>i.category))){
  const heading=document.createElement('h2');heading.textContent=category;catalog.append(heading);
  for(const item of items.filter(i=>i.category===category)){const button=document.createElement('button');button.textContent=item.label;button.onclick=()=>select(item);catalog.append(button);buttons.set(item.id,button);}
 }
 document.querySelector('#count').textContent=`${items.length}가지`;
-for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{view=b.dataset.view;setCamera();};
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{view=b.dataset.view;setCamera(true);};
 for(const b of document.querySelectorAll('[data-angle]'))b.onclick=()=>{angle=b.dataset.angle;setCamera();};
 pauseButton.onclick=()=>{paused=!paused;pauseButton.textContent=paused?'재생':'일시정지';};
 document.querySelector('#replay').onclick=()=>{time=0;event++;};
 timeline.oninput=()=>{time=Number(timeline.value)*current.duration;event++;paused=true;pauseButton.textContent='재생';};
-new ResizeObserver(()=>{const {width,height}=stage.getBoundingClientRect();renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();setCamera();}).observe(stage);
+controls.addEventListener('start',()=>{angle='custom';document.querySelectorAll('[data-angle]').forEach(b=>b.setAttribute('aria-pressed','false'));});
+new ResizeObserver(()=>{const {width,height}=stage.getBoundingClientRect();renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();setCamera(true);}).observe(stage);
 function pose(entry,item,t,dt){
  const {avatar}=entry,p=avatar.userData.parts,id=item.id;
  if(!id.startsWith('bed-')){avatar.position.set(0,0,0);avatar.rotation.set(0,0,0);}avatar.scale.setScalar(1);
