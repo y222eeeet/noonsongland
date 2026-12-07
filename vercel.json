@@ -1,5 +1,6 @@
 {
   "rewrites": [
-    { "source": "/classroom", "destination": "/index.html" }
+    { "source": "/classroom", "destination": "/index.html" },
+    { "source": "/endofsemester", "destination": "/index.html" }
   ]
 }

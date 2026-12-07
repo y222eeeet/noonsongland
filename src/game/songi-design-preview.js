@@ -98,7 +98,7 @@ function select(item){
  for(const entry of cache.values())entry.group.visible=false;
  iframe?.remove();iframe=null;renderer.domElement.hidden=item.id==='kick';
  if(item.id==='kick'){
-  iframe=document.createElement('iframe');iframe.title='종강이차기 실제 게임 모션 프리뷰';iframe.src='/classroom?mode=kick&preview=1';stage.append(iframe);active=null;
+  iframe=document.createElement('iframe');iframe.title='종강이차기 실제 게임 모션 프리뷰';iframe.src='/endofsemester?preview=1';stage.append(iframe);active=null;
  }else{if(!cache.has(item.id))cache.set(item.id,createEntry(item));active=cache.get(item.id);active.group.visible=true;active.lastTime=undefined;pose(active,item,0,1/60);active.avatar.updateMatrixWorld(true);}
  document.querySelector('#title').textContent=item.label;
  document.querySelector('#note').textContent=item.id==='kick'?'기본 / 타격 / 동작 재생 / 실패 엔딩을 게임 프리뷰 안에서 선택하세요.':item.id==='teary'?'실패 엔딩에 적용된 그렁그렁 울상':item.id==='bat-hit'?'현재 강의실의 타격 궤적 · 내려치기 0.2초 / 복귀 0.5초':'드래그로 각도를 바꾸거나 아래 시점 버튼으로 비교하세요.';

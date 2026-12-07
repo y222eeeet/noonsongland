@@ -46,9 +46,9 @@ import { canEnterActivity, getModeUiRule, getModeTransientUi } from './src/game/
 function prepareExhale(group,seconds){const amount=Math.max(0,Math.min(1,seconds/20));if(group.children.length===4){const template=group.children[0];for(let i=4;i<16;i++){const puff=template.clone();puff.position.set(Math.sin(i*2.4)*.24,.15+(i%6)*.18,Math.cos(i*1.7)*.16);puff.scale.setScalar(1+(i%3)*.2);group.add(puff)}}const profile={count:4+Math.round(amount*12),scale:1+amount*.85,opacity:.42+amount*.22};group.userData.exhale=profile;group.children.forEach((puff,i)=>puff.visible=i<profile.count);return profile}
 import { addMyungshinHall, addRearGate, addNorthSmokingArea } from './src/models/myungshin.js';
 import { createSookmyungHedge } from './src/models/sookmyung-hedge.js';
-if(/^\/classroom\/?$/.test(location.pathname)){
+if(/^\/(?:classroom|endofsemester)\/?$/.test(location.pathname)){
  const activityParams=new URLSearchParams(location.search);
- if(activityParams.get('mode')==='kick'){
+ if(/^\/endofsemester\/?$/.test(location.pathname)||activityParams.get('mode')==='kick'){
   const {startClassroomKickV2}=await import('./src/game/classroom-kick-v2.js');
   startClassroomKickV2(document.querySelector('#game'),{preview:activityParams.get('preview')==='1'});
  }else{
@@ -216,7 +216,7 @@ classroomModal.addEventListener('click',event=>{
  const rect=classroomModal.getBoundingClientRect();
  const outside=event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom;
  if(action==='cancel'||(event.target===classroomModal&&outside))classroomModal.close();
- if(action==='enter'||action==='kick')location.assign(action==='kick'?'/classroom?mode=kick&version=2':'/classroom');
+ if(action==='enter'||action==='kick')location.assign(action==='kick'?'/endofsemester':'/classroom');
 });
 renderer.domElement.addEventListener('pointerdown',event=>{if(event.isPrimary)classroomPress={id:event.pointerId,x:event.clientX,y:event.clientY}});
 renderer.domElement.addEventListener('pointercancel',event=>{if(event.pointerId===classroomPress?.id)classroomPress=null});
