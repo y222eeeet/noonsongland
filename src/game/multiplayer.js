@@ -7,6 +7,7 @@ import { SKY_ROLL_ZONE, getSkyRollFrame } from './sky-realm.js';
 import { orbitFrame } from './swim-orbit.js';
 import { createSled, placeSled, createSledMedal, clapSledRider, resetSledClap } from '../models/sled.js';
 import { findStairMatchPlacement } from './matdam-placement.js';
+import { buildingOccluders, findVisibleMatchPlacement } from './matdam-visibility.js';
 
 // Ephemeral movement and social interactions are broadcast, never written to the database.
 export function createMultiplayer(scene, readState, surfaceHeight, bounds, localAvatar, canStartSocial=()=>true, canPlace=()=>true, resolveSpawn=()=>false, canPlaceAt=()=>true) {
@@ -112,7 +113,23 @@ export function createMultiplayer(scene, readState, surfaceHeight, bounds, local
  function alignLocal(position,rotation,anchor){if(!isLevelMatchPosition(anchor,position))return false;localAvatar.position.set(position.x,surfaceHeight(position.x,position.z)+.07,position.z);localAvatar.rotation.y=rotation;localAvatar.userData.groundY=localAvatar.position.y;return true}
  function face(from,to){return Math.atan2(to.x-from.x,to.z-from.z)}
  function receiveRequest(payload){if(payload?.to!==connectionId||!payload.from||!canStartSocial())return;pendingRequest=payload;const peer=peers.get(payload.from);const name=peer?.name||'다른 송이';dialog.innerHTML=`<div style="font-size:27px">🚬</div><h2 style="margin:10px 0 7px;font-size:20px">누군가 맞담을 신청했어요</h2><p style="margin:0 0 19px;font-size:14px;line-height:1.5">${name}님과 함께 담타할까요?</p><div style="display:flex;gap:9px"><button data-action="decline" style="flex:1;padding:11px;border:0;border-radius:13px;background:#e5e1e8;color:#625b68;font:800 14px inherit">거절</button><button data-action="accept" style="flex:1;padding:11px;border:0;border-radius:13px;background:#a98ad0;color:#fff;font:800 14px inherit">수락</button></div>`;modal.style.display='grid'}
- function acceptRequest(){if(!pendingRequest||!canStartSocial())return;const from=pendingRequest.from;const forward=new T.Vector3(Math.sin(localAvatar.rotation.y),0,Math.cos(localAvatar.rotation.y));const peer=peers.get(from),original={x:localAvatar.position.x,z:localAvatar.position.z},stairPlacement=findStairMatchPlacement(original,peer?.state,forward,surfaceHeight,canPlaceAt);if(stairPlacement===null){closeModal();showToast('여기서는 맞담을 할 수 없어요.');return}const anchor=stairPlacement?.anchor||original,target=stairPlacement?.target||findMatchPosition(anchor,forward);if(!target){closeModal();showToast('여기서는 맞담을 할 수 없어요.');return}if(stairPlacement)alignLocal(anchor,face(anchor,target),anchor);const targetRotation=face(target,anchor);if(peer){peer.mesh.position.set(target.x,surfaceHeight(target.x,target.z)+.07,target.z);peer.mesh.rotation.y=targetRotation;if(stairPlacement&&peer.state){peer.state.x=target.x;peer.state.z=target.z;peer.state.rotation=targetRotation}}window.startSongiMatdam?.();beginMatdam(from);void sendTargeted('matdam-accept',from,{anchor,target,rotation:targetRotation,relocated:Boolean(stairPlacement)});closeModal()}
+ function acceptRequest(){
+  if(!pendingRequest||!canStartSocial())return;
+  const from=pendingRequest.from,peer=peers.get(from),forward=new T.Vector3(Math.sin(localAvatar.rotation.y),0,Math.cos(localAvatar.rotation.y));
+  const original={x:localAvatar.position.x,z:localAvatar.position.z};
+  const stairPlacement=findStairMatchPlacement(original,peer?.state,forward,surfaceHeight,canPlaceAt);
+  if(stairPlacement===null){closeModal();showToast('여기서는 맞담을 할 수 없어요.');return}
+  const initialAnchor=stairPlacement?.anchor||original,initialTarget=stairPlacement?.target||findMatchPosition(initialAnchor,forward);
+  if(!initialTarget){closeModal();showToast('여기서는 맞담을 할 수 없어요.');return}
+  const placement=findVisibleMatchPlacement({anchor:initialAnchor,target:initialTarget},surfaceHeight,canPlaceAt,buildingOccluders(scene));
+  if(!placement){closeModal();showToast('건물에 가리지 않는 곳으로 이동해 주세요.');return}
+  const {anchor,target}=placement,relocated=Boolean(stairPlacement)||anchor.x!==original.x||anchor.z!==original.z;
+  if(relocated&&(readState().seatedBench||peer?.state?.seatedBench)){closeModal();showToast('일어난 뒤 맞담을 신청해 주세요.');return}
+  if(relocated)alignLocal(anchor,face(anchor,target),anchor);
+  const targetRotation=face(target,anchor);
+  if(peer){peer.mesh.position.set(target.x,surfaceHeight(target.x,target.z)+.07,target.z);peer.mesh.rotation.y=targetRotation;if(relocated&&peer.state){peer.state.x=target.x;peer.state.z=target.z;peer.state.rotation=targetRotation}}
+  window.startSongiMatdam?.();beginMatdam(from);void sendTargeted('matdam-accept',from,{anchor,target,rotation:targetRotation,relocated});closeModal();
+ }
  dialog.addEventListener('click',event=>{const action=event.target.closest('button')?.dataset.action;if(action==='decline'&&pendingRequest){void sendTargeted('matdam-decline',pendingRequest.from);closeModal()}if(action==='accept')acceptRequest()});
  function handleAccept(payload){if(payload?.to!==connectionId||!payload.from||!payload.target||!payload.anchor||!canStartSocial())return;const target=payload.target,anchor=payload.anchor;if(!isLevelMatchPosition(anchor,target))return;if(!alignLocal(target,Number.isFinite(payload.rotation)?payload.rotation:face(target,anchor),anchor))return;if(payload.relocated){const peer=peers.get(payload.from);if(peer?.state){peer.state.x=anchor.x;peer.state.z=anchor.z;peer.state.rotation=face(anchor,target);peer.mesh.position.set(anchor.x,surfaceHeight(anchor.x,anchor.z)+.07,anchor.z);peer.mesh.rotation.y=peer.state.rotation}}window.startSongiMatdam?.();beginMatdam(payload.from);void broadcast()}
  function handleEnd(payload){if(payload?.to===connectionId&&matdam?.partnerId===payload.from){endMatdamView();showToast('맞담이 끝났어요.')}}
