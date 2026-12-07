@@ -22,7 +22,7 @@ import { createMultiplayer } from './src/game/multiplayer.js';
 import { createCampusNpcs } from './src/game/campus-npcs.js';
 import { createDizzySpirals } from './src/models/dizzy-spirals.js';
 import { createSongi, applyBenchPose } from './src/models/songi.js';
-import { createSkyRealm, getSkyRollFrame } from './src/game/sky-realm.js';
+import { createSkyRealm, getSkyRollFrame, SKY_SLEEP_NPC_BED_INDEX } from './src/game/sky-realm.js';
 import { createBedMotion } from './src/game/bed-motion.js';
 import { STAMP_TOUR, STAMP_COMPLETE, STAMP_TOUR_CSS, stampTourMarkup } from './src/game/stamp-tour.js';
 import { readStamps, recordStamp, hasStampNotice, clearStampNotice, syncStampIdentity } from './src/game/stamp-storage.js';
@@ -362,7 +362,7 @@ let skyBedIndex=-1,skyToastTimer=0;
 const bedMotion=createBedMotion(p,skyRealm.floorY,pose=>{skyPose=pose;if(pose==='idle'){skyBedIndex=-1;p.userData.skyBedIndex=-1;p.userData.groundY=skyRealm.floorY}updateSkyPoseUi();multiplayer.flush()});
 const skyToast=document.createElement('div');skyToast.hidden=true;skyToast.style.cssText="position:absolute;z-index:14;left:50%;bottom:max(92px,calc(env(safe-area-inset-bottom) + 68px));transform:translateX(-50%);padding:11px 15px;border-radius:999px;background:#55515bcc;color:#fff;font:700 13px ui-rounded,'Apple SD Gothic Neo',sans-serif;white-space:nowrap;pointer-events:none";game.append(skyToast);
 function showSkyToast(message){skyToast.textContent=message;skyToast.hidden=false;clearTimeout(skyToastTimer);skyToastTimer=setTimeout(()=>skyToast.hidden=true,2600)}
-function chooseCloudBed(event){if(!skyMode||skyPose!=='idle')return;event.stopImmediatePropagation();const order=skyRealm.bedOrder,occupied=multiplayer.occupiedSkyBeds(skyRealm.beds.length),index=order.find(candidate=>!occupied.has(candidate));if(index===undefined){showSkyToast('현재 모든 침대가 이용중이에요');return}const bed=skyRealm.beds[index];skyPose='transition';skyBedIndex=index;p.userData.skyBedIndex=index;bedMotion.enter(bed,performance.now());updateSkyPoseUi();multiplayer.flush();}
+function chooseCloudBed(event){if(!skyMode||skyPose!=='idle')return;event.stopImmediatePropagation();const order=skyRealm.bedOrder,occupied=multiplayer.occupiedSkyBeds(skyRealm.beds.length);occupied.add(SKY_SLEEP_NPC_BED_INDEX);const index=order.find(candidate=>!occupied.has(candidate));if(index===undefined){showSkyToast('현재 모든 침대가 이용중이에요');return}const bed=skyRealm.beds[index];skyPose='transition';skyBedIndex=index;p.userData.skyBedIndex=index;bedMotion.enter(bed,performance.now());updateSkyPoseUi();multiplayer.flush();}
 function updateSkyPoseUi(){if(!skyMode)return;syncSkyModeControls();}
 skySleepButton.addEventListener('click',chooseCloudBed,true);skyRollButton.addEventListener('click',()=>{if(!skyMode||skyPose!=='idle')return;skyBedIndex=-1;p.userData.skyPose='roll';p.userData.skyBedIndex=-1;p.userData.skyRollStartedAt=Date.now()},true);
 skySleepButton.addEventListener('click',updateSkyPoseUi);skyRollButton.addEventListener('click',updateSkyPoseUi);skyRollButton.addEventListener('click',()=>multiplayer.flush());
