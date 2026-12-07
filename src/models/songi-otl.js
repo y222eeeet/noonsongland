@@ -19,10 +19,11 @@ export function createSongiOTL(avatar){
    shin.rotation.x=Math.PI/2;shin.position.set(x,.55,-.12);kneeling.add(shin);
    const foot=new T.Mesh(parts.leg0.children[1].geometry,pink);foot.scale.copy(parts.leg0.children[1].scale);foot.position.set(x,.57,-.49);kneeling.add(foot);
   }
-  tears=new T.Group();parts.headPivot.add(tears);
-  const blue=new T.MeshStandardMaterial({color:'#90d6f3',roughness:.55});
-  for(const x of [-.3,.3])for(let i=0;i<2;i++){
-   const drop=new T.Mesh(new T.SphereGeometry(.065,8,6),blue);drop.scale.set(.8,1.7,.65);drop.position.set(x,.12-i*.17,.77);tears.add(drop);
+  // Keep droplets outside the bowed head rig so gravity stays world-down.
+  tears=new T.Group();avatar.parent.add(tears);
+  const blue=new T.MeshStandardMaterial({color:'#90d6f3',emissive:'#4baddb',emissiveIntensity:.3,roughness:.35});
+  for(let i=0;i<4;i++){
+   const drop=new T.Mesh(new T.SphereGeometry(.065,8,6),blue);drop.scale.set(.85,1.6,.85);drop.userData.cycle=-1;drop.userData.origin=new T.Vector3();tears.add(drop);
   }
  }
  return elapsed=>{
@@ -45,7 +46,17 @@ export function createSongiOTL(avatar){
   }
   parts.eye0.scale.y=parts.eye1.scale.y=.25;
   parts.mouth.rotation.z=Math.PI;tears.visible=bow>.5;
-  tears.children.forEach((drop,i)=>{drop.position.y=.1-(elapsed*1.5+i*.5)%1*.4;});
   avatar.updateMatrixWorld(true);
+  tears.children.forEach((drop,i)=>{
+   const time=Math.max(0,elapsed-.875)+i*.19,cycle=Math.floor(time/.76),age=time% .76;
+   if(drop.userData.cycle!==cycle){
+    const eye=i<2?parts.eye0:parts.eye1;
+    eye.localToWorld(drop.userData.origin.set(0,-.12,.18));
+    drop.userData.cycle=cycle;
+   }
+   drop.position.copy(drop.userData.origin);drop.position.y-=.35*age+4.9*age*age;
+   drop.visible=drop.position.y>.07;
+   tears.worldToLocal(drop.position);
+  });
  };
 }
