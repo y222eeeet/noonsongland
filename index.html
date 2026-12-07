@@ -205,7 +205,6 @@ function openClassroomPicker(){
  if(skyMode||!canEnterAction('classroom')||classroomModal.open)return;
  mapPanel.hidden=true;classroomModal.showModal();
 }
-lowerFlight.userData.classroomEntry=upperFlight.userData.classroomEntry=true;
 classroomModal.addEventListener('click',event=>{
  const action=event.target.closest('button')?.dataset.classroom;
  const rect=classroomModal.getBoundingClientRect();
