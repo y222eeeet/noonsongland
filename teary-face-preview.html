@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>송이 울상 표정 프리뷰</title>
+<style>
+body{margin:0;background:#f7f2f0;color:#655174;font:600 15px system-ui,sans-serif}main{max-width:960px;margin:auto;padding:20px;text-align:center}h1{font-size:21px;margin:0 0 14px}#stage{height:calc(100dvh - 140px);min-height:320px;border-radius:24px;overflow:hidden;background:#eae2f0}button{padding:10px 18px;margin:12px 4px 0;border:0;border-radius:18px;background:#e7ddf0;color:inherit;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#79569d;color:white}
+</style>
+<main><h1>송이 표정 프리뷰</h1><div id="stage"></div><button id="sad" aria-pressed="true">그렁그렁 울상</button><button id="normal" aria-pressed="false">기본 표정</button><button id="angle" aria-pressed="false">살짝 옆에서 보기</button></main>
+<script type="module">
+import * as T from 'three';
+import {createSongi} from './src/models/songi.js';
+import {createSongiTearyFace} from './src/models/songi-teary-face.js';
+const stage=document.querySelector('#stage'),scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.1,40);
+scene.background=new T.Color('#eae2f0');
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.append(renderer.domElement);
+scene.add(new T.HemisphereLight('#fff7ee','#a293b5',2));const light=new T.DirectionalLight('#fff5e5',2.5);light.position.set(-3,6,7);scene.add(light);
+const songi=createSongi();scene.add(songi);const expression=createSongiTearyFace(songi);
+let sad=true,angled=false;
+const sadButton=document.querySelector('#sad'),normalButton=document.querySelector('#normal'),angleButton=document.querySelector('#angle');
+function select(value){sad=value;sadButton.setAttribute('aria-pressed',String(sad));normalButton.setAttribute('aria-pressed',String(!sad));}
+sadButton.onclick=()=>select(true);normalButton.onclick=()=>select(false);angleButton.onclick=()=>{angled=!angled;angleButton.setAttribute('aria-pressed',String(angled));};
+new ResizeObserver(()=>{const {width,height}=stage.getBoundingClientRect();renderer.setSize(width,height);camera.aspect=width/height;camera.position.set(0,3.02,Math.max(6.5,4.7/camera.aspect));camera.lookAt(0,2.96,0);camera.updateProjectionMatrix();}).observe(stage);
+renderer.setAnimationLoop(ms=>{songi.userData.animate?.(ms/1000,'idle',0);songi.rotation.y=angled?-.4:0;expression(sad);renderer.render(scene,camera);});
+</script>
+</html>
