@@ -107,6 +107,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const keydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)stop();}};addEventListener('keydown',keydown);
  ui.querySelector('[data-retry]').onclick=()=>location.reload();
  function finish(success,now){ui.querySelector('[data-retry]').textContent=success?'개강하기':'재수강하기';endingStart=now;ui.querySelector('.kick-v2-top').hidden=true;stopButton.hidden=true;instruction.hidden=true;marker.visible=false;boundaries.visible=false;songi.visible=true;shoe.visible=false;fitEnding();
+  professor.userData.setExpression('fear',now/1000);
   if(success){const announcement=document.createElement('h1');announcement.textContent='종강했어요!';announcement.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';announcement.setAttribute('role','status');ui.append(announcement);showSpeech('종강이야!');recordStamp('kick',playerId);}
   else showSpeech('학생 F입니다!');
  }
