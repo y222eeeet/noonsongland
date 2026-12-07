@@ -20,7 +20,6 @@ const items=[
  ['표정','gray','숨 참기 · 잿빛 얼굴',4,'face'],
  ['표정','happy','웃는 눈 · 활짝 웃음',4,'face'],
  ['표정','teary','그렁그렁 울상 · 새 시안',4,'face'],
- ['표정','oldcry','기존 실패 울상',4,'face'],
  ['캠퍼스','idle','서 있기',4.8,'body'],
  ['캠퍼스','walk','걷기',4,'body'],
  ['캠퍼스','bench','벤치 앉기',4,'body'],
@@ -102,7 +101,7 @@ function select(item){
   iframe=document.createElement('iframe');iframe.title='종강이차기 실제 게임 모션 프리뷰';iframe.src='/classroom?mode=kick&preview=1';stage.append(iframe);active=null;
  }else{if(!cache.has(item.id))cache.set(item.id,createEntry(item));active=cache.get(item.id);active.group.visible=true;active.lastTime=undefined;pose(active,item,0,1/60);active.avatar.updateMatrixWorld(true);}
  document.querySelector('#title').textContent=item.label;
- document.querySelector('#note').textContent=item.id==='kick'?'기본 / 타격 / 동작 재생 / 실패 엔딩을 게임 프리뷰 안에서 선택하세요.':item.id==='teary'?'새 울상 시안 · 아직 게임에 적용 전':item.id==='oldcry'?'현재 실패 엔딩의 표정과 비교용':item.id==='bat-hit'?'현재 강의실의 타격 궤적 · 내려치기 0.2초 / 복귀 0.5초':'드래그로 각도를 바꾸거나 아래 시점 버튼으로 비교하세요.';
+ document.querySelector('#note').textContent=item.id==='kick'?'기본 / 타격 / 동작 재생 / 실패 엔딩을 게임 프리뷰 안에서 선택하세요.':item.id==='teary'?'새 울상 시안 · 아직 게임에 적용 전':item.id==='bat-hit'?'현재 강의실의 타격 궤적 · 내려치기 0.2초 / 복귀 0.5초':'드래그로 각도를 바꾸거나 아래 시점 버튼으로 비교하세요.';
  for(const [id,b] of buttons)b.setAttribute('aria-pressed',String(item.id===id));
  for(const element of document.querySelectorAll('.controls,.timeline'))element.hidden=item.id==='kick';
  setCamera(preserveAngle);
@@ -125,7 +124,6 @@ function pose(entry,item,t,dt){
  const state=['inhale','pink','gray'].includes(id)?'inhale':id==='exhale'?'exhale':['happy','clap','victory'].includes(id)?'win':id==='sleep'?'sleep':'idle';
  avatar.userData.animate(id==='blink'?4.55:t,state,id==='gray'?12:id==='pink'?8:0);
  if(entry.teary)entry.teary(true);
- if(id==='oldcry'){p.eye0.scale.y=p.eye1.scale.y=.25;p.mouth.rotation.z=Math.PI;}
  if(entry.effects){
   const smoke=id.includes('smoke'),drink=id.startsWith('drink')||id==='dizzy',phase=id.endsWith('-in')?'inhale':id.endsWith('-out')?'exhale':'idle';
   entry.effects.update({realm:'campus',rotation:0,action:smoke||drink?'idle':phase,held:phase==='inhale'?t:0,
