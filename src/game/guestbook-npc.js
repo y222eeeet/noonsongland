@@ -37,15 +37,17 @@ export function guestbookNpcFrame(wallTime) {
 export function createGuestbookNpc(scene){
  const avatar=createSongi();avatar.name='campus-guestbook-npc';scene.add(avatar);
  const effects=createRemoteActions(avatar,scene);
- let visible=true;
- function update(now,dt,inSky){
+ let visible=true,lastUpdate=0;
+ function update(now,dt,inSky,onScreen=()=>true){
   if(inSky){if(visible){avatar.visible=false;effects.hide();visible=false}return}
-  visible=avatar.visible=true;
   const frame=guestbookNpcFrame(Date.now());
   avatar.position.set(frame.x,ROUTES.upper+.07,frame.z);
   avatar.rotation.set(0,frame.rotation,0);
+  if(!onScreen(avatar.position,10)){if(visible)effects.hide();visible=avatar.visible=false;return}
+  const effectDt=visible?dt:Math.max(dt,Math.min(2,(now-lastUpdate)/1000));
+  visible=avatar.visible=true;lastUpdate=now;
   effects.update({realm:'campus',smoking:false,drinking:!frame.walking,drinkPhase:frame.drinkPhase,
-   drinkAge:frame.drinkAge,action:'idle',held:0},now,0,dt);
+   drinkAge:frame.drinkAge,action:'idle',held:0},now,0,effectDt);
   const swing=frame.walking?Math.sin(now/80)*.7:0,parts=avatar.userData.parts;
   parts.arm0.rotation.x=parts.leg1.rotation.x=swing;
   parts.arm1.rotation.x=parts.leg0.rotation.x=-swing;

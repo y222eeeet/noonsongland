@@ -1,12 +1,26 @@
 import * as T from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
+// Beds have identical immutable geometry. Keep a template out of the scene and
+// share its geometry/materials; only the two star colours vary between beds.
+let bedTemplate;
+const accentMaterials = new Map();
+function accentMaterial(color){
+ if(!accentMaterials.has(color))accentMaterials.set(color,new T.MeshStandardMaterial({color,roughness:.94}));
+ return accentMaterials.get(color);
+}
+
 // Rounded cloud furniture; local +Z is the foot of the bed.
 export function createCloudBed(starColors){
+ if(bedTemplate){
+  const bed=bedTemplate.clone(true);
+  bed.traverse(o=>{if(o.userData.starAccent!==undefined)o.material=accentMaterial(starColors[o.userData.starAccent])});
+  return bed;
+ }
  const bed=new T.Group();bed.name='cloud-bed';
  const material=color=>new T.MeshStandardMaterial({color,roughness:.94});
  const white=material('#fff8f4'),lavender=material('#ddd0f4'),duvet=material('#f4eaf9');
- const accents=starColors.map(material);
+ const accents=starColors.map(accentMaterial);
  function sphere(parent,mat,x,y,z,sx,sy,sz){const m=new T.Mesh(new T.SphereGeometry(1,12,8),mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
  function cushion(mat,w,length,height,y,z){
   const r=.42,shape=new T.Shape(),x=-w/2,b=-length/2;
@@ -41,8 +55,9 @@ export function createCloudBed(starColors){
  [[0,0,.72,.23],[-.58,0,.38,.2],[.58,0,.38,.2],[-.28,-.22,.4,.2],[.28,-.22,.4,.2]].forEach(([x,z,sx,sz])=>sphere(pillow,white,x,.08,z,sx,.22,sz));
  const starShape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.48:1;const x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y)}starShape.closePath();
  const starGeometry=new T.ExtrudeGeometry(starShape,{depth:.04,bevelEnabled:true,bevelSize:.045,bevelThickness:.025,bevelSegments:3,steps:1});
- [[-.94,-.30,.22],[.62,-.20,.27],[-.25,.30,.23],[1.04,.75,.18],[-.98,1.17,.27],[.35,1.40,.24],[-.25,1.98,.18],[1.0,1.92,.21]].forEach(([x,z,s],i)=>{const star=new T.Mesh(starGeometry.clone(),accents[i%2]);star.rotation.set(-Math.PI/2,0,i*.67);star.position.set(x,.80,z);star.scale.setScalar(s);star.updateMatrix();star.geometry.applyMatrix4(star.matrix);const vertices=star.geometry.attributes.position;for(let j=0;j<vertices.count;j++)vertices.setY(j,vertices.getY(j)+billow(vertices.getX(j),vertices.getZ(j)));star.geometry.computeVertexNormals();star.position.set(0,0,0);star.rotation.set(0,0,0);star.scale.setScalar(1);bed.add(star)});
+ [[-.94,-.30,.22],[.62,-.20,.27],[-.25,.30,.23],[1.04,.75,.18],[-.98,1.17,.27],[.35,1.40,.24],[-.25,1.98,.18],[1.0,1.92,.21]].forEach(([x,z,s],i)=>{const star=new T.Mesh(starGeometry.clone(),accents[i%2]);star.userData.starAccent=i%2;star.rotation.set(-Math.PI/2,0,i*.67);star.position.set(x,.80,z);star.scale.setScalar(s);star.updateMatrix();star.geometry.applyMatrix4(star.matrix);const vertices=star.geometry.attributes.position;for(let j=0;j<vertices.count;j++)vertices.setY(j,vertices.getY(j)+billow(vertices.getX(j),vertices.getZ(j)));star.geometry.computeVertexNormals();star.position.set(0,0,0);star.rotation.set(0,0,0);star.scale.setScalar(1);bed.add(star)});
  starGeometry.dispose();
  bed.traverse(o=>{o.castShadow=false;o.receiveShadow=false});
- return bed;
+ bedTemplate=bed;
+ return bed.clone(true);
 }

@@ -178,6 +178,11 @@ const worldFloor=unifyWorldFloors(scene,M);
 const campusPond=addCampusPond(scene,M);
 const guestbook=createGuestbook(scene,camera,renderer,col,()=>canEnterAction('guestbook'));
 addGroundWayfinding(scene);
+// The two realms cannot see one another. Keep shared lighting, the portal and
+// moving players outside this group so switching realms only hides campus.
+const campusVisuals=new T.Group();campusVisuals.name='campus-visuals';
+for(const object of [...scene.children])if(!object.isLight&&object!==skyRealm.root&&object!==skyRealm.portal)campusVisuals.add(object);
+scene.add(campusVisuals);
 let swimming=false,swimPoint=null,swimDiveStarted=0,swimEnteredAt=0,swimOrientation=Math.PI/2,swimOrbitAngle=0,swimDirection=1;
 function surfaceHeight(x,z,realm){
  if(realm==='sky'||(realm===undefined&&skyMode))return skyRealm.surfaceHeightAt(x,z);
@@ -358,8 +363,8 @@ function setSkyUi(active){
  syncSkyModeControls();
 }
 function setSkyRenderMode(active){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,active?1.2:1.5));syncViewport()}
-function enterSkyRealm(){if(!canEnterAction('sky'))return;clearEntryActions();skyMode=true;window.recordSongiStamp('sky');skyPose='idle';setSkyRenderMode(true);skyRealm.enter();p.position.set(0,skyRealm.floorY,8);p.rotation.set(0,Math.PI,0);p.userData.groundY=skyRealm.floorY;setSkyUi(true);snapCamera=true}
-function leaveSkyRealm(){skyMode=false;skyPose='idle';setSkyRenderMode(false);skyRealm.leave();p.position.set(0,surfaceHeight(0,8)+.07,8);p.rotation.set(0,Math.PI,0);p.userData.groundY=p.position.y;setSkyUi(false);snapCamera=true}
+function enterSkyRealm(){if(!canEnterAction('sky'))return;clearEntryActions();skyMode=true;campusVisuals.visible=false;window.recordSongiStamp('sky');skyPose='idle';setSkyRenderMode(true);skyRealm.enter();p.position.set(0,skyRealm.floorY,8);p.rotation.set(0,Math.PI,0);p.userData.groundY=skyRealm.floorY;setSkyUi(true);snapCamera=true}
+function leaveSkyRealm(){skyMode=false;campusVisuals.visible=true;skyPose='idle';setSkyRenderMode(false);skyRealm.leave();p.position.set(0,surfaceHeight(0,8)+.07,8);p.rotation.set(0,Math.PI,0);p.userData.groundY=p.position.y;setSkyUi(false);snapCamera=true}
 function setSkyPose(next){skyPose=next;if(next==='sleep'){const bed=skyRealm.beds[1];p.position.set(bed.x,skyRealm.floorY,bed.z);p.rotation.y=Math.PI}else if(next==='roll'){p.position.set(skyRealm.rollZone.x,skyRealm.floorY,skyRealm.rollZone.z)}}
 portalButton.addEventListener('click',enterSkyRealm);skyReturnButton.addEventListener('click',leaveSkyRealm);skySleepButton.addEventListener('click',()=>setSkyPose('sleep'));skyRollButton.addEventListener('click',()=>setSkyPose('roll'));
 renderer.domElement.addEventListener('pointerup',event=>{if(!canEnterAction('sky'))return;const rect=renderer.domElement.getBoundingClientRect();portalPointer.x=((event.clientX-rect.left)/rect.width)*2-1;portalPointer.y=-((event.clientY-rect.top)/rect.height)*2+1;portalRay.setFromCamera(portalPointer,camera);if(portalRay.intersectObject(skyRealm.portal,true).length)portalButton.hidden=false});
@@ -488,7 +493,8 @@ function updateChugging(now){if(!chugMode){chugLift=0;chugFrameTime=0;chugProp.v
 }
 window.enterSongiSmoke=()=>{p.visible=false;smokePhase='idle';smokeBurn=new URLSearchParams(location.search).has('smokeTest')?.201:1;cigaretteFirstInhaleRecorded=false;smokeHandLift=0;smokeProp.userData.lastFrame=0;smokeInhaleButton.hidden=false;sighStatus.textContent=''};window.leaveSongiSmoke=()=>{p.visible=true;smokeProp.visible=false;smokeCloud.visible=false;smokePhase='idle';snapCamera=true;sighStatus.textContent=''};window.startSongiSmoke=()=>{if(!smokeMode||smokePhase==='exhale'||smokePhase==='reload')return;if(!cigaretteFirstInhaleRecorded){cigaretteFirstInhaleRecorded=true;recordFirstInhale()}smokePhase='inhale';window.recordSongiStamp('smoke');smokeStarted=smokeLast=performance.now();sighStatus.textContent='흡입 중…'};window.finishSongiSmoke=()=>{if(!smokeMode||smokePhase!=='inhale')return;prepareSmokeExhale(smokeCloud,(performance.now()-smokeStarted)/1000);smokePhase='exhale';smokePuffStarted=performance.now();smokeCloud.rotation.y=p.rotation.y;smokeOrigin.copy(p.position).addScaledVector(smokeForward,1.4);smokeOrigin.y+=2.5;smokeCloud.position.copy(smokeOrigin);smokeCloud.scale.setScalar(1);smokeMat.opacity=.48;smokeCloud.visible=true;smokeInhaleButton.hidden=true;sighStatus.textContent='후—'};
 function updateSwimming(now){if(!swimming)return;const elapsed=Math.min(1,(now-swimDiveStarted)/620),ease=elapsed*elapsed*(3-2*elapsed),frame=orbitFrame({swimEnteredAt,swimOrbitAngle,swimDirection},Date.now());swimOrientation=frame.roll;p.position.set(frame.x,.18-.38*ease,frame.z);p.rotation.set(-Math.PI/2*(.30+.70*ease),0,frame.roll);part.arm0.rotation.x=.34;part.arm1.rotation.x=-.34;part.leg0.rotation.x=.72;part.leg1.rotation.x=.72;}
-const renderFrame=renderer.render.bind(renderer);renderer.render=(activeScene,activeCamera)=>{const now=performance.now();campusPond.update(now/1000);updateSighBreath(now);updateSighScale(now);updateSmoking(now);updateChugging(now);updateSwimming(now);renderFrame(activeScene,activeCamera)};
+let npcFrameDt=0;
+const renderFrame=renderer.render.bind(renderer);renderer.render=(activeScene,activeCamera)=>{const now=performance.now();if(!skyMode)campusPond.update(now/1000);updateSighBreath(now);updateSighScale(now);updateSmoking(now);updateChugging(now);updateSwimming(now);campusNpcs.update(now,npcFrameDt,skyMode,activeCamera);renderFrame(activeScene,activeCamera)};
 const mobileCameraForward=new T.Vector3(),mobileGameRender=renderer.render.bind(renderer);renderer.render=(activeScene,activeCamera)=>{if(mobileControls&&sledState==='idle'&&!sledCameraReturnStarted&&!faceView&&!smokeMode&&!chugMode&&!sittingBench&&skyPose!=='roll'){mobileCameraForward.set(Math.sin(mobileYaw),0,Math.cos(mobileYaw));activeCamera.position.copy(p.position).addScaledVector(mobileCameraForward,-17);activeCamera.position.y+=21;activeCamera.lookAt(p.position.x,p.position.y+6.2+mobilePitch*14,p.position.z)}mobileGameRender(activeScene,activeCamera)};
 const rollCenter=new T.Vector3(),rollOffset=new T.Vector3(),rollCameraLook=new T.Vector3(),skyRender=renderer.render.bind(renderer);
 renderer.render=(activeScene,activeCamera)=>{
@@ -664,7 +670,7 @@ addEventListener('resize',resize);resize();
  document.querySelector('#name').textContent=p.position.x<-62?'✦ 1캠퍼스 · 명신관 뒤편':p.position.x<-53?'✦ 1캠퍼스 · 명신관':p.position.x<-38?'✦ 1캠퍼스 · 후문':p.position.x<-19?'✦ 1캠퍼스 · 진리관':'✦ 1캠퍼스 · 순헌관';
  if(layoutView){camera.position.set(-29,120,-20);camera.up.set(0,0,-1);camera.lookAt(-29,10,-20);}
  p.userData.animate(clock.elapsedTime,sledState==='finish'?'win':sighPhase==='inhale'?'inhale':sighPhase==='exhale'?'exhale':'idle',held);
- applySledPose(now);sledParty.update(sledState==='finish'?(now-sledFinishStarted)/1000:-1);multiplayer.update(dt,now);campusNpcs.update(now,dt,skyMode);
+ applySledPose(now);sledParty.update(sledState==='finish'?(now-sledFinishStarted)/1000:-1);multiplayer.update(dt,now);npcFrameDt=dt;
  if(benchExit)updateBenchExit(now);else if(sittingBench)applyBenchPose(p,sittingBench.y);
  if(sittingBench&&!smokeMode){camera.position.copy(p.position).addScaledVector(forward,9);camera.position.y+=4.2;camera.lookAt(p.position.x,p.position.y+2.2,p.position.z)}
  updateMapPlayer(p.position.x,p.position.z,skyMode);updateDayNight(Date.now());updateWorldShadows(p.position);renderer.render(scene,camera);dismissLoading();
