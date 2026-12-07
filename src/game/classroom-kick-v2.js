@@ -26,6 +26,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const woman=Math.random()<.5,professor=createProfessor(woman?'woman':'man'),targetMaxY=woman?.74:TARGET_MAX_Y;scene.add(professor);
  const songi=createSongi();songi.position.set(-1.7,.03,1.8);songi.rotation.y=Math.PI;songi.visible=false;scene.add(songi);
  const party=createSledParty(songi);
+ const endingWalkMs=900,endingWalkStart=songi.position.clone(),endingWalkEnd=endingWalkStart.clone().add(new T.Vector3(-.768,0,.64).multiplyScalar(2.2));
  // The moving marker and boundaries use the same heights as the timing rules.
  const boundaries=new T.Group();scene.add(boundaries);
  const lineMat=new T.LineBasicMaterial({color:'#fff4cf',transparent:true,opacity:.95,depthTest:false});
@@ -81,7 +82,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const closeCamera=new T.Vector3(),closeTarget=new T.Vector3(.25,woman?.52:.7,.15),endCamera=new T.Vector3(),endTarget=new T.Vector3();
  function resize(){const {width,height}=game.getBoundingClientRect();renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();const distance=camera.aspect<.7?4.8:3.65;closeCamera.set(distance,woman?1.05:1.3,1.35);if(!endingStart){camera.position.copy(closeCamera);camera.lookAt(closeTarget);}else fitEnding();}
  addEventListener('resize',resize);resize();
- function fitEnding(){const bounds=new T.Box3().setFromObject(professor).union(new T.Box3().setFromObject(songi)),sphere=bounds.getBoundingSphere(new T.Sphere());endTarget.copy(sphere.center);const half=Math.min(T.MathUtils.degToRad(camera.fov/2),Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect));endCamera.copy(endTarget).addScaledVector(new T.Vector3(1,.33,1.2).normalize(),sphere.radius/Math.sin(half)*1.1);endTarget.y+=.65;}
+ function fitEnding(){const savedPosition=songi.position.clone();if(timing.state.phase==='success')songi.position.copy(endingWalkEnd);const bounds=new T.Box3().setFromObject(professor).union(new T.Box3().setFromObject(songi)),sphere=bounds.getBoundingSphere(new T.Sphere());endTarget.copy(sphere.center);const half=Math.min(T.MathUtils.degToRad(camera.fov/2),Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect));endCamera.copy(endTarget).addScaledVector(new T.Vector3(1,.33,1.2).normalize(),sphere.radius/Math.sin(half)*1.1);endTarget.y+=.65;songi.position.copy(savedPosition);songi.updateMatrixWorld(true);}
  function showSpeech(text){speech.textContent=text;speech.hidden=false;}
  function stop(){if(preview)return;if(!timing.stop(targetPosition(performance.now()-aimStart)))return;kickStart=performance.now();contacted=false;stopButton.disabled=true;instruction.hidden=true;shoe.visible=true;}
  stopButton.addEventListener('click',stop);canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)stop();});
@@ -104,10 +105,18 @@ export function startClassroomKickV2(game,{preview=false}={}){
    if(successContactAt===null&&age>=KICK_V2_ROUND_MS){shoe.visible=true;professor.position.y=0;professor.userData.limbs.legs[1].rotation.x=0;if(timing.state.phase==='failure')finish(false,now);else{timing.retry();kickStart=0;aimStart=now;speech.hidden=true;stopButton.disabled=false;instruction.hidden=false;professor.userData.setExpression('calm');}}
   }
   if(!endingStart&&kickSuccessReady(successContactAt,now))finish(true,now);
-  if(endingStart){const age=now-endingStart,t=reduced?1:Math.min(1,age/650),ease=t*t*(3-2*t);camera.position.lerpVectors(closeCamera,endCamera,ease);const look=closeTarget.clone().lerp(endTarget,ease);camera.lookAt(look);songi.rotation.y=Math.atan2(endCamera.x-songi.position.x,endCamera.z-songi.position.z);
-   if(timing.state.phase==='success'){songi.userData.animate?.(now/1000,age<3000?'win':'idle',0);songi.position.y=.03;if(age<3000)clapSledRider(songi.userData.parts,age/1000);else resetSledClap(songi.userData.parts);party.update(reduced?-1:age/1000);}
-   else{songi.rotation.x=.18;songi.userData.parts.arm0.rotation.x=.15;songi.userData.parts.arm1.rotation.x=.15;}
-   const bubbleAnchor=new T.Vector3(0,4.45,0).applyMatrix4(professor.matrixWorld).project(camera);speech.style.left=`${Math.max(20,Math.min(80,(bubbleAnchor.x+1)*50))}%`;speech.style.top=`${Math.max(110,(1-bubbleAnchor.y)*.5*game.clientHeight)}px`;speech.style.transform='translate(-50%,-100%)';if(age>800)result.hidden=false;
+  if(endingStart){const age=now-endingStart,t=reduced?1:Math.min(1,age/650),ease=t*t*(3-2*t);camera.position.lerpVectors(closeCamera,endCamera,ease);const look=closeTarget.clone().lerp(endTarget,ease);camera.lookAt(look);const facingCamera=Math.atan2(endCamera.x-songi.position.x,endCamera.z-songi.position.z);
+   if(timing.state.phase==='success'){
+    const walking=age<endingWalkMs,celebrationAge=Math.max(0,age-endingWalkMs),parts=songi.userData.parts;
+    songi.position.lerpVectors(endingWalkStart,endingWalkEnd,T.MathUtils.smoothstep(age,0,endingWalkMs));
+    const walkYaw=Math.atan2(-.768,.64),turn=T.MathUtils.smoothstep(age,endingWalkMs,endingWalkMs+180);
+    songi.rotation.y=walkYaw+Math.atan2(Math.sin(facingCamera-walkYaw),Math.cos(facingCamera-walkYaw))*turn;
+    songi.userData.animate?.(now/1000,!walking&&celebrationAge<3000?'win':'idle',0);
+    if(walking){const stride=reduced?0:Math.sin(age/endingWalkMs*Math.PI*2);parts.leg0.rotation.x=stride*.55;parts.leg1.rotation.x=-stride*.55;parts.arm0.rotation.x=-stride*.35;parts.arm1.rotation.x=stride*.35;songi.position.y=.03+Math.abs(stride)*.05;party.update(-1);}
+    else{songi.position.y=.03;parts.leg0.rotation.x=parts.leg1.rotation.x=0;if(celebrationAge<3000)clapSledRider(parts,celebrationAge/1000);else resetSledClap(parts);party.update(reduced?-1:celebrationAge/1000);}
+   }
+   else{songi.rotation.y=facingCamera;songi.rotation.x=.18;songi.userData.parts.arm0.rotation.x=.15;songi.userData.parts.arm1.rotation.x=.15;}
+   const bubbleAnchor=new T.Vector3(0,4.45,0).applyMatrix4(professor.matrixWorld).project(camera);speech.style.left=`${Math.max(20,Math.min(80,(bubbleAnchor.x+1)*50))}%`;speech.style.top=`${Math.max(110,(1-bubbleAnchor.y)*.5*game.clientHeight)}px`;speech.style.transform='translate(-50%,-100%)';if(age>(timing.state.phase==='success'?endingWalkMs+800:800))result.hidden=false;
   }else{camera.position.copy(closeCamera);camera.lookAt(closeTarget);}
   shoe.visible=kickOutfit.visible=!endingStart;flash.material.opacity=endingStart?0:flash.material.opacity;renderer.render(scene,camera);frameId=requestAnimationFrame(tick);
  }
