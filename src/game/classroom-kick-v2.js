@@ -4,6 +4,7 @@ import happyFaceUrl from '../assets/kick/songi-star-happy.png';
 import {createJonggangTitle} from '../models/jonggang-title.js';
 import {createKickClassroom} from '../models/kick-classroom.js';
 import {createProfessor} from '../models/professor.js';
+import {createSongiOTL} from '../models/songi-otl.js';
 import {createSongi} from '../models/songi.js';
 import {clapSledRider,resetSledClap} from '../models/sled.js';
 import {createSledParty} from '../models/sled-party.js';
@@ -39,6 +40,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const woman=Math.random()<.5,professor=createProfessor(woman?'woman':'man'),targetMaxY=woman?.74:TARGET_MAX_Y;scene.add(professor);
  const songi=createSongi();songi.position.set(-1.7,.03,1.8);songi.rotation.y=Math.PI;songi.visible=false;scene.add(songi);
  const party=createSledParty(songi);
+ const poseFailure=createSongiOTL(songi);
  const endingWalkMs=900,endingWalkStart=songi.position.clone(),endingWalkEnd=endingWalkStart.clone().add(new T.Vector3(-.768,0,.64).multiplyScalar(2.2));
  // The moving marker and boundaries use the same heights as the timing rules.
  const boundaries=new T.Group();scene.add(boundaries);
@@ -85,9 +87,9 @@ export function startClassroomKickV2(game,{preview=false}={}){
   ui.hidden=true;
   const controls=document.createElement('div');controls.className='kick-preview-controls';
   controls.style.cssText='position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:8px;background:#fffaf8ed;border-radius:20px;white-space:nowrap';
-  controls.innerHTML='<button data-pose="basic" aria-pressed="true">기본</button><button data-pose="impact" aria-pressed="false">타격</button><button data-pose="play" aria-pressed="false">동작 재생</button>';
+  controls.innerHTML='<button data-pose="basic" aria-pressed="true">기본</button><button data-pose="impact" aria-pressed="false">타격</button><button data-pose="play" aria-pressed="false">동작 재생</button><button data-pose="failure" aria-pressed="false">실패 엔딩</button>';
   style.textContent+=' .kick-preview-controls button{padding:10px 16px;border:0;border-radius:14px;background:#eee3f5;color:#665078;font:700 14px system-ui;cursor:pointer}.kick-preview-controls button[aria-pressed=true]{background:#79569d;color:white}';
-  controls.addEventListener('click',event=>{const button=event.target.closest('[data-pose]');if(!button)return;previewMode=button.dataset.pose;previewStarted=performance.now();for(const item of controls.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));});game.append(controls);
+  controls.addEventListener('click',event=>{const button=event.target.closest('[data-pose]');if(!button)return;if(endingStart){location.reload();return;}previewMode=button.dataset.pose;previewStarted=performance.now();if(previewMode==='failure'){controls.hidden=true;controls.style.display='none';ui.hidden=false;for(let i=0;i<3;i++){timing.stop(0);timing.contact();if(i<2)timing.retry();}finish(false,previewStarted);}for(const item of controls.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));});game.append(controls);
  }
  const flash=new T.Mesh(new T.RingGeometry(.14,.19,24),new T.MeshBasicMaterial({color:'#ffe099',transparent:true,opacity:0,depthTest:false,side:T.DoubleSide}));scene.add(flash);flash.renderOrder=5;
  const timing=createKickTimingGame();let aimStart=performance.now(),kickStart=0,endingStart=0,contacted=false,successContactAt=null,active=true,frameId=0,playerId=null;
@@ -95,18 +97,18 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const closeCamera=new T.Vector3(),closeTarget=new T.Vector3(.25,woman?.52:.7,.15),endCamera=new T.Vector3(),endTarget=new T.Vector3();
  function resize(){const {width,height}=game.getBoundingClientRect();renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();const distance=camera.aspect<.7?4.8:3.65;closeCamera.set(distance,woman?1.05:1.3,1.35);if(!endingStart){camera.position.copy(closeCamera);camera.lookAt(closeTarget);}else fitEnding();}
  addEventListener('resize',resize);resize();
- function fitEnding(){const savedPosition=songi.position.clone();if(timing.state.phase==='success')songi.position.copy(endingWalkEnd);const bounds=new T.Box3().setFromObject(professor).union(new T.Box3().setFromObject(songi)),sphere=bounds.getBoundingSphere(new T.Sphere());endTarget.copy(sphere.center);const half=Math.min(T.MathUtils.degToRad(camera.fov/2),Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect));endCamera.copy(endTarget).addScaledVector(new T.Vector3(1,.33,1.2).normalize(),sphere.radius/Math.sin(half)*1.1);endTarget.y+=.65;songi.position.copy(savedPosition);songi.updateMatrixWorld(true);}
+ function fitEnding(){const savedPosition=songi.position.clone();songi.position.copy(endingWalkEnd);const bounds=new T.Box3().setFromObject(professor).union(new T.Box3().setFromObject(songi)),sphere=bounds.getBoundingSphere(new T.Sphere());endTarget.copy(sphere.center);const half=Math.min(T.MathUtils.degToRad(camera.fov/2),Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect));endCamera.copy(endTarget).addScaledVector(new T.Vector3(1,.33,1.2).normalize(),sphere.radius/Math.sin(half)*1.1);endTarget.y+=.65;songi.position.copy(savedPosition);songi.updateMatrixWorld(true);}
  function showSpeech(text){speech.textContent=text;speech.hidden=false;}
  function stop(){if(preview)return;if(!timing.stop(targetPosition(performance.now()-aimStart)))return;kickStart=performance.now();contacted=false;stopButton.disabled=true;instruction.hidden=true;shoe.visible=true;}
  stopButton.addEventListener('click',stop);canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)stop();});
  const keydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)stop();}};addEventListener('keydown',keydown);
  ui.querySelector('[data-retry]').onclick=()=>location.reload();
- function finish(success,now){endingStart=now;ui.querySelector('.kick-v2-top').hidden=true;stopButton.hidden=true;instruction.hidden=true;marker.visible=false;boundaries.visible=false;songi.visible=true;shoe.visible=false;fitEnding();
+ function finish(success,now){ui.querySelector('[data-retry]').textContent=success?'개강하기':'재수강하기';endingStart=now;ui.querySelector('.kick-v2-top').hidden=true;stopButton.hidden=true;instruction.hidden=true;marker.visible=false;boundaries.visible=false;songi.visible=true;shoe.visible=false;fitEnding();
   if(success){const announcement=document.createElement('h1');announcement.textContent='종강했어요!';announcement.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';announcement.setAttribute('role','status');ui.append(announcement);showSpeech('종강이야!');recordStamp('kick',playerId);}
   else showSpeech('학생 F입니다!');
  }
  function tick(now){if(!active)return;updateClassroom(Date.now());
-  if(preview){const age=previewMode==='basic'?0:previewMode==='impact'?KICK_V2_CONTACT_MS:(now-previewStarted)%2400;poseKick(age,TARGET_MIN_Y+.5*(targetMaxY-TARGET_MIN_Y));shoe.visible=kickOutfit.visible=true;marker.visible=boundaries.visible=false;camera.position.copy(closeCamera);camera.lookAt(closeTarget);renderer.render(scene,camera);frameId=requestAnimationFrame(tick);return;}
+  if(preview&&previewMode!=='failure'){const age=previewMode==='basic'?0:previewMode==='impact'?KICK_V2_CONTACT_MS:(now-previewStarted)%2400;poseKick(age,TARGET_MIN_Y+.5*(targetMaxY-TARGET_MIN_Y));shoe.visible=kickOutfit.visible=true;marker.visible=boundaries.visible=false;camera.position.copy(closeCamera);camera.lookAt(closeTarget);renderer.render(scene,camera);frameId=requestAnimationFrame(tick);return;}
   const state=timing.state;
   if(state.phase==='aiming')poseKick(0,TARGET_MIN_Y+.5*(targetMaxY-TARGET_MIN_Y));
   const position=state.phase==='aiming'?targetPosition(now-aimStart):state.position;
@@ -128,8 +130,14 @@ export function startClassroomKickV2(game,{preview=false}={}){
     if(walking){const stride=reduced?0:Math.sin(age/endingWalkMs*Math.PI*2);parts.leg0.rotation.x=stride*.55;parts.leg1.rotation.x=-stride*.55;parts.arm0.rotation.x=-stride*.35;parts.arm1.rotation.x=stride*.35;songi.position.y=.03+Math.abs(stride)*.05;party.update(-1);}
     else{songi.position.y=.03;parts.leg0.rotation.x=parts.leg1.rotation.x=0;if(celebrationAge<3000)clapSledRider(parts,celebrationAge/1000);else resetSledClap(parts);party.update(reduced?-1:celebrationAge/1000);}
    }
-   else{songi.rotation.y=facingCamera;songi.rotation.x=.18;songi.userData.parts.arm0.rotation.x=.15;songi.userData.parts.arm1.rotation.x=.15;}
-   const bubbleAnchor=new T.Vector3(0,4.45,0).applyMatrix4(professor.matrixWorld).project(camera);speech.style.left=`${Math.max(20,Math.min(80,(bubbleAnchor.x+1)*50))}%`;speech.style.top=`${Math.max(110,(1-bubbleAnchor.y)*.5*game.clientHeight)}px`;speech.style.transform='translate(-50%,-100%)';if(age>(timing.state.phase==='success'?endingWalkMs+800:800))result.hidden=false;
+   else{
+    const parts=songi.userData.parts,walking=age<endingWalkMs;
+    songi.position.lerpVectors(endingWalkStart,endingWalkEnd,T.MathUtils.smoothstep(age,0,endingWalkMs));songi.rotation.y=Math.atan2(-.768,.64);songi.rotation.x=0;
+    songi.userData.animate?.(now/1000,'idle',0);
+    if(walking){const stride=reduced?0:Math.sin(age/endingWalkMs*Math.PI*2);parts.leg0.rotation.x=stride*.55;parts.leg1.rotation.x=-stride*.55;parts.arm0.rotation.x=-stride*.35;parts.arm1.rotation.x=stride*.35;songi.position.y=.03+Math.abs(stride)*.05;}
+    else{parts.arm0.rotation.x=parts.arm1.rotation.x=0;poseFailure((age-endingWalkMs)/1000);}
+   }
+   const bubbleAnchor=new T.Vector3(0,4.45,0).applyMatrix4(professor.matrixWorld).project(camera);speech.style.left=`${Math.max(20,Math.min(80,(bubbleAnchor.x+1)*50))}%`;speech.style.top=`${Math.max(110,(1-bubbleAnchor.y)*.5*game.clientHeight)}px`;speech.style.transform='translate(-50%,-100%)';if(age>endingWalkMs+(timing.state.phase==='success'?800:1200))result.hidden=false;
   }else{camera.position.copy(closeCamera);camera.lookAt(closeTarget);}
   shoe.visible=kickOutfit.visible=!endingStart;flash.material.opacity=endingStart?0:flash.material.opacity;renderer.render(scene,camera);if(endingStart&&timing.state.phase==='success')successTitle.render(game.clientWidth,game.clientHeight,(now-endingStart)/1000);frameId=requestAnimationFrame(tick);
  }
