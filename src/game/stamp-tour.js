@@ -30,7 +30,7 @@ export const STAMP_TOUR_CSS=`
 export function stampTourMarkup(done,note='',activeId=''){
  const count=STAMP_TOUR.filter(([id])=>done.has(id)).length;
  return `<b style="font-size:15px">스탬프 투어 · ${count}/${STAMP_TOUR.length}</b><div class="songi-stamp-grid">${STAMP_TOUR.map(([id,name,,asset])=>{
- const collected=done.has(id),url=files[`../assets/stamps/${asset}-${collected?'after':'before'}-circle.svg`],active=id===activeId&&note;
+ const collected=done.has(id),url=files[`../assets/stamps/${asset}-${collected?'after':'before-gray'}-circle.svg`],active=id===activeId&&note;
  return `<div class="songi-stamp-cell">${active?`<div id="stamp-note-${id}" class="songi-stamp-bubble" role="status">${note}</div>`:''}<button type="button" class="songi-stamp" data-stamp="${id}" ${active?`aria-describedby="stamp-note-${id}"`:''} aria-label="${name} · ${collected?'획득 완료':'아직 받지 않은 도장'}"><img src="${url}" alt="${name}" loading="lazy" draggable="false" width="1254" height="1254"></button></div>`;
  }).join('')}</div>`;
 }
