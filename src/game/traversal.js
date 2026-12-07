@@ -17,7 +17,7 @@ const onLowerFlight=(x,z)=>Math.abs(x)<=7.15&&z>=.08&&z<=5.72;
 const onMiddleLanding=(x,z)=>Math.abs(x)<=6.4&&z>=-1.52&&z<=.08;
 const onUpperFlight=(x,z)=>(x>=-5.85&&x<=-1.05||x>=1.05&&x<=5.85)&&z>=-4.87&&z<=-1.095;
 const onTopLanding=(x,z)=>Math.abs(x)<=5.8&&z>=-5.92&&z<=-4.32;
-const stairZoneAt=(x,z)=>onLowerFlight(x,z)?'lower':onMiddleLanding(x,z)?'middle':onUpperFlight(x,z)?'upper':onTopLanding(x,z)?'top':'';
+export const stairZoneAt=(x,z)=>onLowerFlight(x,z)?'lower':onMiddleLanding(x,z)?'middle':onUpperFlight(x,z)?'upper':onTopLanding(x,z)?'top':'';
 
 export function createTraversal(){
  function upperAreaAt(x,z){return upperWalkways.find(area=>inside(x,z,area));}
