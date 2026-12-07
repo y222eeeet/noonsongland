@@ -1,6 +1,6 @@
 const TRACKS = {
- rain: {label:'빗소리', url:`${import.meta.env.BASE_URL}asmr/rain.mp3`},
- fire: {label:'장작소리', url:`${import.meta.env.BASE_URL}asmr/fire.mp3`},
+ rain: {label:'빗소리', url:`${import.meta.env.BASE_URL}asmr/rain.mp3`, gain:.3},
+ fire: {label:'장작소리', url:`${import.meta.env.BASE_URL}asmr/fire.mp3`, gain:1.7},
 };
 
 export function createBedAsmr(game){
@@ -14,6 +14,20 @@ export function createBedAsmr(game){
  panel.querySelectorAll('button').forEach(item=>item.style.cssText="flex:1;min-height:38px;padding:8px;border:1px solid #d7c6e7;border-radius:11px;background:#f0e8f8;color:#654c7c;font:700 13px ui-rounded,'Apple SD Gothic Neo',sans-serif;cursor:pointer");
  panel.querySelector('[data-stop]').style.width='100%';game.append(button,panel);
  const audio=new Audio();audio.preload='none';audio.loop=true;
+ let audioContext=null,gainNode=null;
+ function setTrackGain(gain){
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if(!gainNode&&Context){
+   audioContext=new Context();
+   gainNode=audioContext.createGain();
+   const limiter=audioContext.createDynamicsCompressor();
+   limiter.threshold.value=-1.5;limiter.knee.value=0;limiter.ratio.value=20;
+   limiter.attack.value=.003;limiter.release.value=.12;
+   audioContext.createMediaElementSource(audio).connect(gainNode).connect(limiter).connect(audioContext.destination);
+  }
+  if(gainNode){gainNode.gain.value=gain;audio.volume=1;if(audioContext.state==='suspended')void audioContext.resume()}
+  else audio.volume=Math.min(1,gain);
+ }
  const status=panel.querySelector('[data-status]'),timer=panel.querySelector('[data-timer]');
  let sleeping=false,selected='',elapsed=0,startedAt=null,request=0;
  const elapsedNow=()=>elapsed+(startedAt===null?0:performance.now()-startedAt);
@@ -24,7 +38,7 @@ export function createBedAsmr(game){
  audio.addEventListener('playing',()=>{if(!sleeping||!selected){audio.pause();return}if(startedAt===null)startedAt=performance.now();status.textContent=`${TRACKS[selected].label} 재생 중`;renderTime()});
  audio.addEventListener('waiting',pauseClock);audio.addEventListener('pause',pauseClock);
  audio.addEventListener('error',()=>{if(!selected)return;pauseClock();status.textContent='소리를 불러오지 못했어. 다시 선택해줘.'});
- async function play(id){if(!sleeping||!TRACKS[id])return;const current=++request;pauseClock();audio.pause();selected=id;audio.src=TRACKS[id].url;audio.loop=true;status.textContent=`${TRACKS[id].label} 준비 중…`;button.textContent='ASMR 듣는 중';panel.querySelectorAll('[data-track]').forEach(item=>item.setAttribute('aria-pressed',String(item.dataset.track===id)));try{await audio.play()}catch{if(request===current){pauseClock();status.textContent='재생하지 못했어. 다시 선택해줘.';button.textContent='ASMR 듣기'}}}
+ async function play(id){if(!sleeping||!TRACKS[id])return;const current=++request;pauseClock();audio.pause();selected=id;audio.src=TRACKS[id].url;audio.loop=true;status.textContent=`${TRACKS[id].label} 준비 중…`;button.textContent='ASMR 듣는 중';panel.querySelectorAll('[data-track]').forEach(item=>item.setAttribute('aria-pressed',String(item.dataset.track===id)));try{setTrackGain(TRACKS[id].gain);await audio.play()}catch{if(request===current){pauseClock();status.textContent='재생하지 못했어. 다시 선택해줘.';button.textContent='ASMR 듣기'}}}
  button.addEventListener('click',()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden))});
  panel.addEventListener('click',event=>{const track=event.target.closest('[data-track]');if(track)void play(track.dataset.track);else if(event.target.closest('[data-stop]'))stop()});
  setInterval(()=>{if(startedAt!==null)renderTime()},1000);
