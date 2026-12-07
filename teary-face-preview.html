@@ -1,25 +1,11 @@
 <!doctype html>
 <html lang="ko">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>송이 울상 표정 프리뷰</title>
+<title>송이 표정 · 모션 도감</title>
 <style>
-body{margin:0;background:#f7f2f0;color:#655174;font:600 15px system-ui,sans-serif}main{max-width:960px;margin:auto;padding:20px;text-align:center}h1{font-size:21px;margin:0 0 14px}#stage{height:calc(100dvh - 140px);min-height:320px;border-radius:24px;overflow:hidden;background:#eae2f0}button{padding:10px 18px;margin:12px 4px 0;border:0;border-radius:18px;background:#e7ddf0;color:inherit;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#79569d;color:white}
+*{box-sizing:border-box}body{margin:0;background:#f7f2f0;color:#655174;font:600 14px system-ui,sans-serif}main{height:100dvh;max-width:1440px;margin:auto;padding:18px;display:flex;flex-direction:column;gap:12px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:22px;margin:0}header p{margin:4px 0 0;font-size:12px;font-weight:400}.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;min-height:0;flex:1}aside{overflow:auto;padding-right:6px}h2{font-size:13px;margin:18px 0 6px}h2:first-child{margin-top:0}button{border:1px solid #dbcee4;border-radius:12px;background:#fffaf7;color:inherit;font:inherit;padding:9px 12px;cursor:pointer}button[aria-pressed=true]{background:#79569d;color:white;border-color:#79569d}aside button{display:block;width:100%;text-align:left;margin:5px 0}.viewer{min-height:0;display:flex;flex-direction:column;gap:10px}#stage{position:relative;min-height:230px;flex:1;overflow:hidden;border-radius:24px;background:#eae2f0}canvas,iframe{display:block;width:100%;height:100%;border:0}[hidden]{display:none!important}#title{font-size:18px}#note{font-weight:400;font-size:12px;min-height:18px;margin:4px 0 0}.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.timeline{display:flex;align-items:center;gap:10px}.timeline input{flex:1;accent-color:#79569d}#time{font-size:12px;min-width:65px}label{display:flex;align-items:center;gap:4px}.hint{font-size:11px;font-weight:400;margin:0}button:focus-visible{outline:3px solid #c59ce1}@media(max-width:650px){main{padding:10px;gap:8px}h1{font-size:18px}.layout{grid-template-columns:125px minmax(0,1fr);gap:8px}aside button{font-size:12px;padding:9px 7px}.controls button{font-size:12px;padding:7px}#title{font-size:15px}#stage{border-radius:16px}header p{display:none}}
 </style>
-<main><h1>송이 표정 프리뷰</h1><div id="stage"></div><button id="sad" aria-pressed="true">그렁그렁 울상</button><button id="normal" aria-pressed="false">기본 표정</button><button id="angle" aria-pressed="false">살짝 옆에서 보기</button></main>
-<script type="module">
-import * as T from 'three';
-import {createSongi} from './src/models/songi.js';
-import {createSongiTearyFace} from './src/models/songi-teary-face.js';
-const stage=document.querySelector('#stage'),scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.1,40);
-scene.background=new T.Color('#eae2f0');
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.append(renderer.domElement);
-scene.add(new T.HemisphereLight('#fff7ee','#a293b5',2));const light=new T.DirectionalLight('#fff5e5',2.5);light.position.set(-3,6,7);scene.add(light);
-const songi=createSongi();scene.add(songi);const expression=createSongiTearyFace(songi);
-let sad=true,angled=false;
-const sadButton=document.querySelector('#sad'),normalButton=document.querySelector('#normal'),angleButton=document.querySelector('#angle');
-function select(value){sad=value;sadButton.setAttribute('aria-pressed',String(sad));normalButton.setAttribute('aria-pressed',String(!sad));}
-sadButton.onclick=()=>select(true);normalButton.onclick=()=>select(false);angleButton.onclick=()=>{angled=!angled;angleButton.setAttribute('aria-pressed',String(angled));};
-new ResizeObserver(()=>{const {width,height}=stage.getBoundingClientRect();renderer.setSize(width,height);camera.aspect=width/height;camera.position.set(0,3.02,Math.max(6.5,4.7/camera.aspect));camera.lookAt(0,2.96,0);camera.updateProjectionMatrix();}).observe(stage);
-renderer.setAnimationLoop(ms=>{songi.userData.animate?.(ms/1000,'idle',0);songi.rotation.y=angled?-.4:0;expression(sad);renderer.render(scene,camera);});
-</script>
+<main><header><div><h1>송이 표정 · 모션 도감</h1><p>같은 조명과 시점으로 디자인 비교 · 게임의 기존 모션 사용</p></div><span id="count"></span></header>
+<div class="layout"><aside id="catalog" aria-label="표정과 모션 선택"></aside><section class="viewer"><div><strong id="title"></strong><p id="note"></p></div><div id="stage"></div><div class="controls" aria-label="시점"><button data-view="face">얼굴 확대</button><button data-view="body" aria-pressed="true">전신</button><button data-angle="front" aria-pressed="true">정면</button><button data-angle="quarter">사선</button><button data-angle="side">측면</button></div><div class="controls"><button id="pause">일시정지</button><button id="replay">처음부터</button><label><input type="checkbox" id="loop" checked>반복</label><label>속도<select id="speed"><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="1.5">1.5배</option></select></label></div><div class="timeline"><input id="timeline" type="range" min="0" max="1" step="0.001" value="0" aria-label="모션 진행 위치"><output id="time"></output></div><p class="hint">드래그로 회전 · 휠로 확대/축소. 종강이차기는 실제 게임 프리뷰로 확인합니다.</p></section></div></main>
+<script type="module" src="/src/game/songi-design-preview.js"></script>
 </html>
