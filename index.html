@@ -24,6 +24,7 @@ import { createDizzySpirals } from './src/models/dizzy-spirals.js';
 import { createSongi, applyBenchPose } from './src/models/songi.js';
 import { createSkyRealm, getSkyRollFrame, SKY_SLEEP_NPC_BED_INDEX } from './src/game/sky-realm.js';
 import { createBedMotion } from './src/game/bed-motion.js';
+import { createBedAsmr } from './src/game/bed-asmr.js';
 import { STAMP_TOUR, STAMP_COMPLETE, STAMP_TOUR_CSS, stampTourMarkup } from './src/game/stamp-tour.js';
 import { readStamps, recordStamp, hasStampNotice, clearStampNotice, syncStampIdentity } from './src/game/stamp-storage.js';
 import { createTraversal } from './src/game/traversal.js';
@@ -338,6 +339,7 @@ renderer.domElement.addEventListener('pointerup',event=>{if(!canEnterAction('swi
 const portalButton=document.createElement('button'),skyReturnButton=document.createElement('button'),skySleepButton=document.createElement('button'),skyRollButton=document.createElement('button');
 [portalButton,skyReturnButton,skySleepButton,skyRollButton].forEach(button=>{button.type='button';button.hidden=true;button.style.cssText="position:absolute;z-index:8;padding:10px 14px;border:2px solid #fff;border-radius:999px;background:#a98ad0;color:#fff;font:800 13px ui-rounded,'Apple SD Gothic Neo',sans-serif;box-shadow:0 7px 18px #392e4444";game.append(button)});
 portalButton.textContent='하늘나라 가기';portalButton.style.cssText+=';left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%)';skyReturnButton.textContent='캠퍼스로 돌아가기';skyReturnButton.style.cssText+=';top:max(18px,env(safe-area-inset-top));left:14px';skySleepButton.textContent='구름침대에서 자기';skySleepButton.style.cssText+=';right:14px;top:max(64px,calc(env(safe-area-inset-top) + 46px))';skyRollButton.textContent='뒹굴뒹굴';skyRollButton.style.cssText+=';right:14px;top:max(110px,calc(env(safe-area-inset-top) + 92px))';
+const bedAsmr=createBedAsmr(game);
 let skyMode=false,skyPose='idle';const portalRay=new T.Raycaster(),portalPointer=new T.Vector2();
 function syncSkyModeControls(){
  const resting=skyMode&&skyPose!=='idle';
@@ -348,10 +350,11 @@ function syncSkyModeControls(){
  inhaleButton.hidden=true;smokeInhaleButton.hidden=true;chugInhaleButton.hidden=true;
  skyReturnButton.hidden=!skyMode;skyReturnButton.textContent=resting?'일어나기':'캠퍼스로 돌아가기';skyReturnButton.disabled=bedMotion?.active||false;
  skySleepButton.hidden=!skyMode||resting;skyRollButton.hidden=!skyMode||resting;
+ bedAsmr.setSleeping(skyMode&&skyPose==='sleep'&&!bedMotion.active);
 }
 function setSkyUi(active){
  portalButton.hidden=true;
- if(!active){skyReturnButton.hidden=skySleepButton.hidden=skyRollButton.hidden=true;applyModeControls('idle');return}
+ if(!active){bedAsmr.setSleeping(false);skyReturnButton.hidden=skySleepButton.hidden=skyRollButton.hidden=true;applyModeControls('idle');return}
  syncSkyModeControls();
 }
 function setSkyRenderMode(active){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,active?1.2:1.5));syncViewport()}
