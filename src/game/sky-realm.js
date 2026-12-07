@@ -1,10 +1,13 @@
 import * as T from 'three';
 import { createCloudBed } from '../models/cloud-bed.js';
 import { createSongiRug, RUG_TOP, rugContains } from '../models/songi-rug.js';
+import { createSongi } from '../models/songi.js';
 
 const isDaytime=timestamp=>{const hour=new Date(timestamp).getHours();return hour>=6&&hour<18};
 // Shared by local and remote animation so every Song-i rolls on the same rug.
 export const SKY_ROLL_ZONE={x:30,z:0};
+// Third row, second bed from the right when looking into the bed field.
+export const SKY_SLEEP_NPC_BED_INDEX=2*6+4;
 export const SKY_ROLL_DURATION=1900;
 export const SKY_ROLL_PAUSE=500;
 export function getSkyRollFrame(startedAt,now=Date.now()){
@@ -74,6 +77,12 @@ export function createSkyRealm(scene){
   beds.push({x,z,worldY:root.position.y+.65,rotationY:bed.rotation.y});
  }
  const bedOrder=[];for(let row=0;row<5;row++)bedOrder.push(...[2,1,3,0,4,5].map(column=>row*6+column));
+ const sleepingNpc=createSongi(),npcBed=beds[SKY_SLEEP_NPC_BED_INDEX];
+ sleepingNpc.name='sky-sleeping-npc';
+ sleepingNpc.position.set(npcBed.x,npcBed.worldY+.84-root.position.y,npcBed.z+2.25);
+ sleepingNpc.rotation.set(-Math.PI/2,npcBed.rotationY||0,0);
+ sleepingNpc.userData.skyPose='sleep';
+ root.add(sleepingNpc);
 
  // Two oversized Song-i rugs frame the bed field. They keep the original
  // face-and-snowflake silhouette, simply enlarged and turned sideways.
@@ -103,6 +112,6 @@ export function createSkyRealm(scene){
  portal.traverse(object=>object.userData.skyPortal=true);
 
  let lastTheme='';
- function update(timestamp){const day=isDaytime(timestamp);const theme=day?'day':'night';if(theme!==lastTheme){lastTheme=theme;dayGroup.visible=day;starGroup.visible=!day;worldBaseMaterial.color.set(day?'#f2f7ff':'#151a35');skyMaterial.color.set(day?'#aee2ff':'#10162f')}if(starGroup.visible)stars.material.opacity=.72+.20*Math.sin(timestamp*.002);ring.rotation.z+=.004;portal.position.y=12.45+Math.sin(timestamp*.0014)*.12}
+ function update(timestamp){const day=isDaytime(timestamp);const theme=day?'day':'night';if(theme!==lastTheme){lastTheme=theme;dayGroup.visible=day;starGroup.visible=!day;worldBaseMaterial.color.set(day?'#f2f7ff':'#151a35');skyMaterial.color.set(day?'#aee2ff':'#10162f')}if(root.visible)sleepingNpc.userData.animate(timestamp/1000,'sleep',0);if(starGroup.visible)stars.material.opacity=.72+.20*Math.sin(timestamp*.002);ring.rotation.z+=.004;portal.position.y=12.45+Math.sin(timestamp*.0014)*.12}
  return {root,portal,beds,bedOrder,rollZone:SKY_ROLL_ZONE,floorY,surfaceHeightAt,update,enter(){root.visible=true;portal.visible=false},leave(){root.visible=false;portal.visible=true}};
 }

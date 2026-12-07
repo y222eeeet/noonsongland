@@ -1,6 +1,14 @@
 import chalkboardUrl from '../assets/classroom-chalkboard.webp';
 import { createClassroomWallMarks } from './classroom-wall-marks.js';
 import { sampleClassroomSwing } from './classroom-swing.js';
+import { recordStamp, syncStampIdentity } from './stamp-storage.js';
+import { supabase } from '../lib/supabase.js';
+
+let stampPlayerId = null;
+const stampIdentity = supabase?.auth.getSession().then(({data}) => {
+ stampPlayerId = data.session?.user?.id || null;
+ syncStampIdentity(stampPlayerId);
+}).catch(() => {});
 import * as T from 'three';
 import { createProfessor, poseProfessorRun } from '../models/professor.js';
 import { createSongi } from '../models/songi.js';
@@ -8,6 +16,7 @@ import { createSongi } from '../models/songi.js';
 const isMobile=matchMedia('(hover:none) and (pointer:coarse)').matches;
 
 export function startClassroom(game){
+ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
  game.replaceChildren();
  const canvas=document.createElement('canvas'),back=document.createElement('button'),hint=document.createElement('div'),status=document.createElement('div'),joy=document.createElement('div'),stick=document.createElement('div'),resultActions=document.createElement('div');
  canvas.style.cssText='display:block;width:100%;height:100%;touch-action:none';
@@ -17,6 +26,7 @@ export function startClassroom(game){
  // Keep this out of layout from the first frame. The inline display value is
  // toggled only after the victory celebration has completed.
  resultActions.style.cssText="position:absolute;z-index:3;right:14px;bottom:max(24px,env(safe-area-inset-bottom));left:14px;display:none;gap:10px";resultActions.innerHTML=`<button data-result="campus" style="flex:1;padding:14px 10px;border:2px solid #fff;border-radius:16px;background:#fffaf8;color:#5f5473;font:800 14px ui-rounded,'Apple SD Gothic Neo',sans-serif;box-shadow:0 8px 20px #5c477733">캠퍼스로 돌아가기</button><button data-result="retry" style="flex:1;padding:14px 10px;border:2px solid #fff;border-radius:16px;background:#a98ad0;color:#fff;font:800 14px ui-rounded,'Apple SD Gothic Neo',sans-serif;box-shadow:0 8px 20px #5c477744">강의실 다시 부수기</button>`;
+ status.setAttribute('role','status');
  game.append(canvas,back,hint,status,joy,resultActions);
  back.addEventListener('click',()=>location.assign('/'));
  resultActions.addEventListener('click',event=>{const action=event.target.closest('button')?.dataset.result;if(action==='campus')location.assign('/');if(action==='retry')location.reload()});
@@ -269,19 +279,28 @@ export function startClassroom(game){
   professor.position.addScaledVector(professorDirection,dt*7.5);
   poseProfessorRun(professor,(now-professorRunStartedAt)/1000,Math.atan2(professorDirection.x,professorDirection.z));
  }
- function checkVictory(now){
-  if(won||!victoryTargets.every(object=>object.userData.destroyed))return;
-  won=true;victoryStartedAt=now;status.hidden=false;status.textContent='강의실 파괴 성공!';hint.hidden=true;
-  songi.rotation.y=0;back.hidden=true;
-  const {x,y,z}=songi.position;
-  camera.position.set(x,y+6.4,z+12);
-  victoryLookTarget.set(x,y+2.05,z);camera.lookAt(victoryLookTarget);
-  revealOnlyBlockingWall(camera.position,victoryLookTarget);
+ function finish(now,id){
+  won=true;victoryStartedAt=now;status.hidden=false;hint.hidden=true;back.hidden=true;
+  recordStamp(id,stampPlayerId);void stampIdentity?.then(()=>syncStampIdentity(stampPlayerId));
+   status.textContent='강의실 파괴 성공!';
+   songi.rotation.y=0;
+   const {x,y,z}=songi.position;
+   camera.position.set(x,y+6.4,z+12);
+   victoryLookTarget.set(x,y+2.05,z);camera.lookAt(victoryLookTarget);
+   revealOnlyBlockingWall(camera.position,victoryLookTarget);
  }
- addEventListener('keydown',event=>{if(event.code==='Space'){event.preventDefault();if(!event.repeat)swing()}if(/Arrow|Key[WASD]/.test(event.code)){keys[event.code]=true;event.preventDefault()}});addEventListener('keyup',event=>keys[event.code]=false);
+ addEventListener('keydown',event=>{
+  if(event.code==='Space'&&!event.target.closest?.('button')){
+   event.preventDefault();if(!event.repeat){swing();}
+  }
+  if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(event.code)){keys[event.code]=true;event.preventDefault();}
+ });
+ addEventListener('keyup',event=>keys[event.code]=false);
+ addEventListener('blur',()=>{Object.keys(keys).forEach(key=>keys[key]=false);moveVector.set(0,0);stick.style.transform='';joyPointer=null;canvasPress=null;});
  canvas.addEventListener('pointerdown',event=>{canvasPress={x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,dragged:false}});
  canvas.addEventListener('pointermove',event=>{if(!isMobile||!canvasPress)return;const dx=event.clientX-canvasPress.lastX,dy=event.clientY-canvasPress.lastY;if(Math.hypot(event.clientX-canvasPress.x,event.clientY-canvasPress.y)>8)canvasPress.dragged=true;if(canvasPress.dragged){mobileYaw-=dx*.008;mobilePitch=Math.max(-.28,Math.min(.45,mobilePitch-dy*.006));canvasPress.lastX=event.clientX;canvasPress.lastY=event.clientY}});
  canvas.addEventListener('pointerup',event=>{if(!isMobile||!canvasPress||canvasPress.dragged){canvasPress=null;return}const rect=canvas.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects([...classroomWalls,...destructibles.filter(object=>!object.userData.destroyed)],true)[0];swing(hit?.point);canvasPress=null});
+ canvas.addEventListener('pointercancel',()=>{canvasPress=null;});
  joy.addEventListener('pointerdown',event=>{joyPointer=event.pointerId;joy.setPointerCapture(event.pointerId)});joy.addEventListener('pointermove',event=>{if(event.pointerId!==joyPointer)return;const rect=joy.getBoundingClientRect();let x=(event.clientX-(rect.left+rect.width/2))/42,z=(event.clientY-(rect.top+rect.height/2))/42;const length=Math.hypot(x,z);if(length>1){x/=length;z/=length}moveVector.set(x,z);stick.style.transform=`translate(${x*27}px,${z*27}px)`});['pointerup','pointercancel'].forEach(type=>joy.addEventListener(type,event=>{if(event.pointerId===joyPointer){joyPointer=null;moveVector.set(0,0);stick.style.transform=''}}));
  const clock=new T.Clock();function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04),now=performance.now();
   const paused=releaseAt>now&&now>=hitAt;
@@ -294,7 +313,7 @@ export function startClassroom(game){
    shakeStrength=Math.min(.38,.14+pendingHits.length*.07);shakeUntil=now+260;
    pendingHits=[];
   }
-  checkVictory(now);
+  if(!won&&victoryTargets.every(object=>object.userData.destroyed))finish(now,'classroom');
   if(!won&&swingingUntil>0&&now>=swingingUntil&&queuedSwing){
    const {target}=queuedSwing;queuedSwing=null;
    startSwing(target,now,0);
@@ -302,7 +321,7 @@ export function startClassroom(game){
   const swingActive=!won&&now<swingingUntil;
   const celebrationAge=now-victoryStartedAt;
   const celebrating=won&&celebrationAge<5000;
-  if(won&&!celebrating&&!resultShown){resultShown=true;resultActions.style.display='flex';joy.hidden=true;}
+  if(won&&!celebrating&&!resultShown){resultShown=true;resultActions.style.display='flex';joy.style.display='none';}
   let walking=false;
   if(!won&&!paused&&!swingActive&&isMobile&&moveVector.lengthSq()>.006){const dx=-Math.cos(mobileYaw)*moveVector.x-Math.sin(mobileYaw)*moveVector.y,dz=Math.sin(mobileYaw)*moveVector.x-Math.cos(mobileYaw)*moveVector.y;forward.set(dx,0,dz).normalize();songi.rotation.y=Math.atan2(forward.x,forward.z);candidate.copy(songi.position).addScaledVector(forward,dt*4.2);if(canOccupy(candidate.x,candidate.z)){songi.position.copy(candidate);walking=true}}
   if(!won&&!paused&&!swingActive&&!isMobile){const turn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0),drive=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);songi.rotation.y+=turn*dt*2.5;if(Math.abs(drive)>.01){forward.set(Math.sin(songi.rotation.y),0,Math.cos(songi.rotation.y));candidate.copy(songi.position).addScaledVector(forward,drive*dt*4.2);if(canOccupy(candidate.x,candidate.z)){songi.position.copy(candidate);walking=true}}}
@@ -349,7 +368,7 @@ export function startClassroom(game){
   if(celebrating){
    const jumpPeriod=300,jumpCount=3;
    const bounce=celebrationAge<jumpPeriod*jumpCount?Math.sin(Math.PI*(celebrationAge%jumpPeriod)/jumpPeriod)*.62:0;
-   songi.position.y=.05+bounce;championBelt.visible=true;
+   songi.position.y=.05+(reduceMotion?0:bounce);championBelt.visible=true;
    swingArm.rotation.set(-.46,0,.78);beltArm.rotation.set(-.52,0,-.72);
    parts.leg0.rotation.x=.14;parts.leg1.rotation.x=-.14;
 

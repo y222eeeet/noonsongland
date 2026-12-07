@@ -206,6 +206,7 @@ export function createSongi() {
     [...state.eyes,...state.mouth,...(state.brows||[])].forEach(layer=>layer.visible=true);
     root.userData.faceState=name;
   }
+  root.userData.setFaceState=setFaceState;
   // Wrap every expression mesh onto the very same surface used by the face.
   // Bury each mesh's rear half into the face to avoid any visible air gap.
   root.updateMatrixWorld(true);
