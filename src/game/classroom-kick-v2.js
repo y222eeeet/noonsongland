@@ -42,6 +42,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const party=createSledParty(songi);
  const poseFailure=createSongiOTL(songi);
  const endingWalkMs=900,endingWalkStart=songi.position.clone(),endingWalkEnd=endingWalkStart.clone().add(new T.Vector3(-.768,0,.64).multiplyScalar(2.2));
+ const failureWalkDirection=new T.Vector3(.17,0,.985).normalize(),failureWalkEnd=endingWalkStart.clone().addScaledVector(failureWalkDirection,2.2);
  // The moving marker and boundaries use the same heights as the timing rules.
  const boundaries=new T.Group();scene.add(boundaries);
  const lineMat=new T.LineBasicMaterial({color:'#fff4cf',transparent:true,opacity:.95,depthTest:false});
@@ -97,7 +98,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const closeCamera=new T.Vector3(),closeTarget=new T.Vector3(.25,woman?.52:.7,.15),endCamera=new T.Vector3(),endTarget=new T.Vector3();
  function resize(){const {width,height}=game.getBoundingClientRect();renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();const distance=camera.aspect<.7?4.8:3.65;closeCamera.set(distance,woman?1.05:1.3,1.35);if(!endingStart){camera.position.copy(closeCamera);camera.lookAt(closeTarget);}else fitEnding();}
  addEventListener('resize',resize);resize();
- function fitEnding(){const savedPosition=songi.position.clone();songi.position.copy(endingWalkEnd);const bounds=new T.Box3().setFromObject(professor).union(new T.Box3().setFromObject(songi)),sphere=bounds.getBoundingSphere(new T.Sphere());endTarget.copy(sphere.center);const half=Math.min(T.MathUtils.degToRad(camera.fov/2),Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect));endCamera.copy(endTarget).addScaledVector(new T.Vector3(1,.33,1.2).normalize(),sphere.radius/Math.sin(half)*1.1);endTarget.y+=.65;songi.position.copy(savedPosition);songi.updateMatrixWorld(true);}
+ function fitEnding(){const savedPosition=songi.position.clone();songi.position.copy(timing.state.phase==='failure'?failureWalkEnd:endingWalkEnd);const bounds=new T.Box3().setFromObject(professor).union(new T.Box3().setFromObject(songi)),sphere=bounds.getBoundingSphere(new T.Sphere());endTarget.copy(sphere.center);const half=Math.min(T.MathUtils.degToRad(camera.fov/2),Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect));endCamera.copy(endTarget).addScaledVector(new T.Vector3(1,.33,1.2).normalize(),sphere.radius/Math.sin(half)*1.1);endTarget.y+=.65;songi.position.copy(savedPosition);songi.updateMatrixWorld(true);}
  function showSpeech(text){speech.textContent=text;speech.hidden=false;}
  function stop(){if(preview)return;if(!timing.stop(targetPosition(performance.now()-aimStart)))return;kickStart=performance.now();contacted=false;stopButton.disabled=true;instruction.hidden=true;shoe.visible=true;}
  stopButton.addEventListener('click',stop);canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)stop();});
@@ -132,7 +133,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
    }
    else{
     const parts=songi.userData.parts,walking=age<endingWalkMs;
-    songi.position.lerpVectors(endingWalkStart,endingWalkEnd,T.MathUtils.smoothstep(age,0,endingWalkMs));songi.rotation.y=Math.atan2(-.768,.64);songi.rotation.x=0;
+    songi.position.lerpVectors(endingWalkStart,failureWalkEnd,T.MathUtils.smoothstep(age,0,endingWalkMs));songi.rotation.y=Math.atan2(failureWalkDirection.x,failureWalkDirection.z);songi.rotation.x=0;
     songi.userData.animate?.(now/1000,'idle',0);
     if(walking){const stride=reduced?0:Math.sin(age/endingWalkMs*Math.PI*2);parts.leg0.rotation.x=stride*.55;parts.leg1.rotation.x=-stride*.55;parts.arm0.rotation.x=-stride*.35;parts.arm1.rotation.x=stride*.35;songi.position.y=.03+Math.abs(stride)*.05;}
     else{parts.arm0.rotation.x=parts.arm1.rotation.x=0;poseFailure((age-endingWalkMs)/1000);}
