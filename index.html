@@ -167,7 +167,7 @@ scene.children.forEach(o=>{if(!beforeFurniture.has(o))o.position.y+=10.78;});
 q(new T.BoxGeometry(6,10.74,27),M.cream,[-67,5.23,3.5]);
 addCampusFurniture(scene,col,M);
 const campusNpcs=createCampusNpcs(scene);
-scene.userData.nonInteractiveNpcs=[campusNpcs.avatar];
+scene.userData.nonInteractiveNpcs=campusNpcs.avatars;
 expandWorld(addSaehimAndRoutes(scene,col,M));
 const sledSlope=scene.getObjectByName('sled-slope');
 const updateMovingWalkArrows=addMovingWalkArrows(scene);
@@ -327,7 +327,7 @@ function findSwimExit(x,z){
  }
  return {x:0,z:8};
 }
-function enterSwim(){if(!swimPoint||!canEnterAction('swim')||!canEnterPondFromHere()){swimButton.hidden=true;swimPoint=null;return}clearEntryActions();const swimmers=multiplayer?.activeSwimmers?.()||[];swimming=true;window.recordSongiStamp('swim');swimDiveStarted=performance.now();swimEnteredAt=Date.now();swimOrbitAngle=chooseOrbitAngle(swimmers,swimEnteredAt);swimDirection=1;const frame=orbitFrame({swimEnteredAt,swimOrbitAngle,swimDirection},swimEnteredAt);swimOrientation=frame.roll;p.position.set(frame.x,.18,frame.z);p.userData.groundY=-.12;setSwimUi(true);snapCamera=true;multiplayer?.flush?.()}
+function enterSwim(){if(!swimPoint||!canEnterAction('swim')||!canEnterPondFromHere()){swimButton.hidden=true;swimPoint=null;return}const enteredAt=Date.now(),angle=chooseOrbitAngle(multiplayer?.activeSwimmers?.()||[],enteredAt);if(angle===null){multiplayer.toast('연못이 가득 찼어요.');return}clearEntryActions();swimming=true;window.recordSongiStamp('swim');swimDiveStarted=performance.now();swimEnteredAt=enteredAt;swimOrbitAngle=angle;swimDirection=1;const frame=orbitFrame({swimEnteredAt,swimOrbitAngle,swimDirection},swimEnteredAt);swimOrientation=frame.roll;p.position.set(frame.x,.18,frame.z);p.userData.groundY=-.12;setSwimUi(true);snapCamera=true;multiplayer?.flush?.()}
 function leaveSwim(){if(!swimming)return;const exit=findSwimExit(p.position.x,p.position.z);swimming=false;swimEnteredAt=0;p.position.set(exit.x,surfaceHeight(exit.x,exit.z)+.07,exit.z);p.rotation.set(0,Math.PI,0);p.userData.groundY=p.position.y;setSwimUi(false);snapCamera=true;multiplayer?.flush?.()}
 swimButton.addEventListener('click',enterSwim);swimExitButton.addEventListener('click',leaveSwim);
 const swimRay=new T.Raycaster(),swimPointer=new T.Vector2();let swimPress=null;

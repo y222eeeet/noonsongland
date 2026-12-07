@@ -2,6 +2,8 @@
 // All clients derive positions from the same timestamp, so swimmers glide around
 // the water like a conveyor belt without drifting into banks.
 export const SWIM_ORBIT={x:15,z:10.5,rx:3.45,rz:9.15,speed:.062,slots:8};
+// The first position belongs to the pond NPC and uses a shared clock on every client.
+export const POND_NPC_SWIMMER=Object.freeze({swimEnteredAt:0,swimOrbitAngle:0,swimDirection:1});
 
 export function orbitFrame(state,now=Date.now()){
  const started=Number.isFinite(state?.swimEnteredAt)?state.swimEnteredAt:now;
@@ -19,16 +21,13 @@ export function orbitFrame(state,now=Date.now()){
 }
 
 export function chooseOrbitAngle(swimmers,now=Date.now()){
- const candidates=Array.from({length:SWIM_ORBIT.slots},(_,slot)=>slot*Math.PI*2/SWIM_ORBIT.slots);
- if(!swimmers.length)return candidates[0];
- let best=candidates[0],bestClearance=-Infinity;
- for(const candidate of candidates){
-  const point=orbitFrame({swimEnteredAt:now,swimOrbitAngle:candidate},now);
-  const clearance=Math.min(...swimmers.map(swimmer=>{
-   const other=orbitFrame(swimmer,now);
-   return Math.hypot(point.x-other.x,point.z-other.z);
-  }));
-  if(clearance>bestClearance){best=candidate;bestClearance=clearance}
+ const spacing=Math.PI*2/SWIM_ORBIT.slots;
+ const first=orbitFrame(POND_NPC_SWIMMER,now).angle%(Math.PI*2);
+ const occupied=swimmers.map(swimmer=>orbitFrame(swimmer,now).angle);
+ for(let slot=1;slot<SWIM_ORBIT.slots;slot++){
+  const candidate=first+slot*spacing;
+  const free=occupied.every(angle=>Math.abs(Math.atan2(Math.sin(angle-candidate),Math.cos(angle-candidate)))>=spacing/2);
+  if(free)return candidate;
  }
- return best;
+ return null;
 }
