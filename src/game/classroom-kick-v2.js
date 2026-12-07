@@ -5,6 +5,7 @@ import {createJonggangTitle} from '../models/jonggang-title.js';
 import {createKickClassroom} from '../models/kick-classroom.js';
 import {createProfessor} from '../models/professor.js';
 import {createSongiOTL} from '../models/songi-otl.js';
+import {createSongiTearyFace} from '../models/songi-teary-face.js';
 import {createSongi} from '../models/songi.js';
 import {clapSledRider,resetSledClap} from '../models/sled.js';
 import {createSledParty} from '../models/sled-party.js';
@@ -41,6 +42,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const songi=createSongi();songi.position.set(-1.7,.03,1.8);songi.rotation.y=Math.PI;songi.visible=false;scene.add(songi);
  const party=createSledParty(songi);
  const poseFailure=createSongiOTL(songi);
+ const setFailureFace=createSongiTearyFace(songi);
  const endingWalkMs=900,endingWalkStart=songi.position.clone(),endingWalkEnd=endingWalkStart.clone().add(new T.Vector3(-.768,0,.64).multiplyScalar(2.2));
  const failureWalkDirection=new T.Vector3(.17,0,.985).normalize(),failureWalkEnd=endingWalkStart.clone().addScaledVector(failureWalkDirection,2.2);
  // The moving marker and boundaries use the same heights as the timing rules.
@@ -135,6 +137,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
     const parts=songi.userData.parts,walking=age<endingWalkMs;
     songi.position.lerpVectors(endingWalkStart,failureWalkEnd,T.MathUtils.smoothstep(age,0,endingWalkMs));songi.rotation.y=Math.atan2(failureWalkDirection.x,failureWalkDirection.z);songi.rotation.x=0;
     songi.userData.animate?.(now/1000,'idle',0);
+    setFailureFace(true);
     if(walking){const stride=reduced?0:Math.sin(age/endingWalkMs*Math.PI*2);parts.leg0.rotation.x=stride*.55;parts.leg1.rotation.x=-stride*.55;parts.arm0.rotation.x=-stride*.35;parts.arm1.rotation.x=stride*.35;songi.position.y=.03+Math.abs(stride)*.05;}
     else{parts.arm0.rotation.x=parts.arm1.rotation.x=0;poseFailure((age-endingWalkMs)/1000);}
    }

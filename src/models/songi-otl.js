@@ -1,8 +1,10 @@
 import * as T from 'three';
+import {createSongiTearyFace} from './songi-teary-face.js';
 
 // Failure-only rig: first lower both knees, then fold the torso over them.
 export function createSongiOTL(avatar){
  let torso,kneeling,tears;
+ const setTearyFace=createSongiTearyFace(avatar);
  const restArms=[avatar.userData.parts.arm0,avatar.userData.parts.arm1].map(arm=>({position:arm.children[0].position.clone(),quaternion:arm.children[0].quaternion.clone()}));
  const parts=avatar.userData.parts,handTarget=new T.Vector3(),armAxis=new T.Vector3(0,1,0);
  function setup(){
@@ -44,8 +46,7 @@ export function createSongiOTL(avatar){
     const planted=new T.Quaternion().setFromUnitVectors(armAxis,handTarget.normalize());hand.quaternion.slerpQuaternions(restArms[i].quaternion,planted,bow);hand.scale.y=T.MathUtils.lerp(1,(length+.12)/.68,bow);
    }
   }
-  parts.eye0.scale.y=parts.eye1.scale.y=.25;
-  parts.mouth.rotation.z=Math.PI;tears.visible=bow>.5;
+  setTearyFace(true);tears.visible=bow>.5;
   avatar.updateMatrixWorld(true);
   tears.children.forEach((drop,i)=>{
    const time=Math.max(0,elapsed-.875)+i*.19,cycle=Math.floor(time/.76),age=time% .76;

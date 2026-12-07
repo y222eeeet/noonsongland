@@ -2,7 +2,8 @@ import * as T from 'three';
 
 // Raised, shaded geometry keeps the expression consistent with the avatar.
 export function createSongiTearyFace(avatar){
- const parts=avatar.userData.parts,face=new T.Group();face.position.z=.22;parts.headPivot.add(face);
+ if(avatar.userData.setTearyFace)return avatar.userData.setTearyFace;
+ const parts=avatar.userData.parts,face=new T.Group();face.position.z=.22;face.visible=false;parts.headPivot.add(face);
  const purple=new T.MeshStandardMaterial({color:'#624080',roughness:.65});
  const white=new T.MeshStandardMaterial({color:'#fffaf0',roughness:.35});
  const water=new T.MeshStandardMaterial({color:'#8fd6ee',roughness:.2,metalness:.08});
@@ -19,8 +20,11 @@ export function createSongiTearyFace(avatar){
   line(face,purple,[[sign*.25,.83,.71],[sign*.34,.79,.72],[sign*.48,.77,.70]],.023);
  }
  line(face,purple,[[-.20,.035,.72],[-.12,.12,.74],[0,.15,.75],[.12,.12,.74],[.20,.035,.72]],.028);
- return active=>{
+ const setTearyFace=active=>{
+  if(active)avatar.userData.setFaceState('normal');
   face.visible=active;
   parts.eye0.visible=parts.eye1.visible=parts.mouth.visible=!active;
  };
+ avatar.userData.setTearyFace=setTearyFace;
+ return setTearyFace;
 }
