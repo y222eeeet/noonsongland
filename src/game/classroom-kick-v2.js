@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createJonggangTitle} from '../models/jonggang-title.js';
 import {createKickClassroom} from '../models/kick-classroom.js';
 import {createProfessor} from '../models/professor.js';
 import {createSongi} from '../models/songi.js';
@@ -19,6 +20,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const stopButton=ui.querySelector('[data-stop]'),lives=ui.querySelector('.kick-v2-lives'),speech=ui.querySelector('.kick-v2-speech'),instruction=ui.querySelector('.kick-v2-instruction'),result=ui.querySelector('.kick-v2-result');
  const scene=new T.Scene();scene.background=new T.Color('#eee5ed');
  const camera=new T.PerspectiveCamera(40,1,.05,80),renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;
+ const successTitle=createJonggangTitle(renderer,reduced);
  scene.add(new T.HemisphereLight('#fff8ed','#8c7b91',2.5));const light=new T.DirectionalLight('#fff2d7',2.6);light.position.set(5,9,7);scene.add(light);
  const mat=color=>new T.MeshStandardMaterial({color,roughness:.9,flatShading:true});
  const floor=new T.Mesh(new T.PlaneGeometry(30,30),mat('#d5bea4'));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
@@ -89,7 +91,7 @@ export function startClassroomKickV2(game,{preview=false}={}){
  const keydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)stop();}};addEventListener('keydown',keydown);
  ui.querySelector('[data-retry]').onclick=()=>location.reload();
  function finish(success,now){endingStart=now;ui.querySelector('.kick-v2-top').hidden=true;stopButton.hidden=true;instruction.hidden=true;marker.visible=false;boundaries.visible=false;songi.visible=true;shoe.visible=false;fitEnding();
-  if(success){showSpeech('종강이야!');recordStamp('kick',playerId);}
+  if(success){const announcement=document.createElement('h1');announcement.textContent='종강했어요!';announcement.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';announcement.setAttribute('role','status');ui.append(announcement);showSpeech('종강이야!');recordStamp('kick',playerId);}
   else showSpeech('학생 F입니다!');
  }
  function tick(now){if(!active)return;updateClassroom(Date.now());
@@ -118,9 +120,9 @@ export function startClassroomKickV2(game,{preview=false}={}){
    else{songi.rotation.y=facingCamera;songi.rotation.x=.18;songi.userData.parts.arm0.rotation.x=.15;songi.userData.parts.arm1.rotation.x=.15;}
    const bubbleAnchor=new T.Vector3(0,4.45,0).applyMatrix4(professor.matrixWorld).project(camera);speech.style.left=`${Math.max(20,Math.min(80,(bubbleAnchor.x+1)*50))}%`;speech.style.top=`${Math.max(110,(1-bubbleAnchor.y)*.5*game.clientHeight)}px`;speech.style.transform='translate(-50%,-100%)';if(age>(timing.state.phase==='success'?endingWalkMs+800:800))result.hidden=false;
   }else{camera.position.copy(closeCamera);camera.lookAt(closeTarget);}
-  shoe.visible=kickOutfit.visible=!endingStart;flash.material.opacity=endingStart?0:flash.material.opacity;renderer.render(scene,camera);frameId=requestAnimationFrame(tick);
+  shoe.visible=kickOutfit.visible=!endingStart;flash.material.opacity=endingStart?0:flash.material.opacity;renderer.render(scene,camera);if(endingStart&&timing.state.phase==='success')successTitle.render(game.clientWidth,game.clientHeight,(now-endingStart)/1000);frameId=requestAnimationFrame(tick);
  }
  frameId=requestAnimationFrame(tick);
- const cleanup=()=>{active=false;cancelAnimationFrame(frameId);removeEventListener('resize',resize);removeEventListener('keydown',keydown);renderer.dispose();};addEventListener('pagehide',cleanup,{once:true});
+ const cleanup=()=>{active=false;cancelAnimationFrame(frameId);removeEventListener('resize',resize);removeEventListener('keydown',keydown);successTitle.dispose();renderer.dispose();};addEventListener('pagehide',cleanup,{once:true});
  return cleanup;
 }
