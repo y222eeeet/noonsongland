@@ -34,7 +34,7 @@ export function createJonggangTitle(renderer,reduced){
    group.scale.setScalar(fit);group.position.set(0,h/2-Math.max(52,Math.min(86,h*.12)),0);
    letters.forEach(({mesh,x},i)=>{
     const phase=seconds*3+i*Math.PI;
-    mesh.scale.setScalar(reduced?1:1-.13*Math.cos(phase));
+    mesh.scale.setScalar(reduced?1:1-.0975*Math.cos(phase));
     mesh.position.set(x+(reduced?0:Math.sin(seconds*2.2+i*Math.PI)*3.5),reduced?0:Math.sin(seconds*2+i*.75)*4,0);
     mesh.rotation.set(-.10,reduced?-.12:-.12+Math.sin(phase)*.10,reduced?0:Math.sin(seconds*2+i*Math.PI)*.045);
    });
