@@ -2,6 +2,7 @@ import { createSongi, applyBenchPose } from '../models/songi.js';
 import { createRemoteActions } from './remote-actions.js';
 import { BENCH_SPOTS } from '../models/campus-furniture.js';
 import { orbitFrame, POND_NPC_SWIMMER } from './swim-orbit.js';
+import { createGuestbookNpc } from './guestbook-npc.js';
 
 // The lower-road bench closest to the west side of the central staircase.
 const BENCH_INDEX = 2;
@@ -27,9 +28,11 @@ export function createCampusNpcs(scene) {
  const pondAvatar = createSongi();
  pondAvatar.name = 'campus-pond-npc';
  scene.add(pondAvatar);
+ const guestbookNpc = createGuestbookNpc(scene);
  let visible = true;
 
  function update(now, dt, inSky) {
+  guestbookNpc.update(now, dt, inSky);
   if (inSky) {
    if (visible) { avatar.visible = false; pondAvatar.visible = false; effects.hide(); visible = false; }
    return;
@@ -56,5 +59,5 @@ export function createCampusNpcs(scene) {
   }, now, 0, dt);
  }
 
- return { update, occupiedBenches: new Set([SEAT_ID]), avatars: [avatar, pondAvatar] };
+ return { update, occupiedBenches: new Set([SEAT_ID]), avatars: [avatar, pondAvatar, guestbookNpc.avatar] };
 }
