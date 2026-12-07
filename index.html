@@ -19,6 +19,7 @@ import { createDayNight } from './src/game/day-night.js';
 import { prepareSmokeExhale, updateSmokeExhale } from './src/game/smoke-plume.js';
 import { createCigarettePack } from './src/models/cigarette-pack.js';
 import { createMultiplayer } from './src/game/multiplayer.js';
+import { createCampusNpcs } from './src/game/campus-npcs.js';
 import { createDizzySpirals } from './src/models/dizzy-spirals.js';
 import { createSongi, applyBenchPose } from './src/models/songi.js';
 import { createSkyRealm, getSkyRollFrame } from './src/game/sky-realm.js';
@@ -165,6 +166,8 @@ scene.children.forEach(o=>{if(!beforeFurniture.has(o))o.position.y+=10.78;});
 // Continuous support under the new Myungshin entrance connection.
 q(new T.BoxGeometry(6,10.74,27),M.cream,[-67,5.23,3.5]);
 addCampusFurniture(scene,col,M);
+const campusNpcs=createCampusNpcs(scene);
+scene.userData.nonInteractiveNpcs=[campusNpcs.avatar];
 expandWorld(addSaehimAndRoutes(scene,col,M));
 const sledSlope=scene.getObjectByName('sled-slope');
 const updateMovingWalkArrows=addMovingWalkArrows(scene);
@@ -588,11 +591,11 @@ function updateBenchExit(now){
  part.arm0.rotation.x=-swing*.6;part.arm1.rotation.x=swing*.6;walking=walk>0&&walk<1;
  if(walk>=1){sittingBench=null;benchExit=null;p.userData.groundY=p.position.y;walking=false;setSeatUi(false);multiplayer.flush()}
 }
-sitButton.addEventListener('click',()=>{if(!canEnterAction('seat'))return;const seat=pendingBench;if(!seat)return;if(multiplayer.occupiedBenches().has(seat.id)){sitButton.hidden=true;multiplayer.toast('이미 다른 송이가 앉아 있어요.');return}clearEntryActions();sittingBench=seat;pendingBench=null;p.position.set(seat.x,seat.y,seat.z);p.rotation.y=seat.rotation;p.userData.groundY=seat.y;setSeatUi(true);sitButton.hidden=true;snapCamera=true;multiplayer.flush()});
+sitButton.addEventListener('click',()=>{if(!canEnterAction('seat'))return;const seat=pendingBench;if(!seat)return;if((campusNpcs.occupiedBenches.has(seat.id)||multiplayer.occupiedBenches().has(seat.id))){sitButton.hidden=true;multiplayer.toast('이미 다른 송이가 앉아 있어요.');return}clearEntryActions();sittingBench=seat;pendingBench=null;p.position.set(seat.x,seat.y,seat.z);p.rotation.y=seat.rotation;p.userData.groundY=seat.y;setSeatUi(true);sitButton.hidden=true;snapCamera=true;multiplayer.flush()});
 standButton.addEventListener('click',standFromBench);
 let benchPress=null;const benchRay=new T.Raycaster(),benchPointer=new T.Vector2();
 renderer.domElement.addEventListener('pointerdown',event=>{benchPress=[event.clientX,event.clientY]});
-renderer.domElement.addEventListener('pointerup',event=>{if(!canEnterAction('seat')||!benchPress||Math.hypot(event.clientX-benchPress[0],event.clientY-benchPress[1])>8)return;const rect=renderer.domElement.getBoundingClientRect();benchPointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);benchRay.setFromCamera(benchPointer,camera);const picked=benchRay.intersectObjects(scene.children,true)[0]?.object;const seat=picked?.userData?.benchSeat;if(!seat){sitButton.hidden=true;pendingBench=null;return}if(multiplayer.occupiedBenches().has(seat.id)){multiplayer.toast('이미 다른 송이가 앉아 있어요.');return}pendingBench=seat;sitButton.hidden=false});
+renderer.domElement.addEventListener('pointerup',event=>{if(!canEnterAction('seat')||!benchPress||Math.hypot(event.clientX-benchPress[0],event.clientY-benchPress[1])>8)return;const rect=renderer.domElement.getBoundingClientRect();benchPointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);benchRay.setFromCamera(benchPointer,camera);const picked=benchRay.intersectObjects(scene.children,true)[0]?.object;const seat=picked?.userData?.benchSeat;if(!seat){sitButton.hidden=true;pendingBench=null;return}if((campusNpcs.occupiedBenches.has(seat.id)||multiplayer.occupiedBenches().has(seat.id))){multiplayer.toast('이미 다른 송이가 앉아 있어요.');return}pendingBench=seat;sitButton.hidden=false});
 window.startSongiMatdam=()=>{if(!smokeMode)smokeButton.click()};
 smokeButton.addEventListener('click',()=>multiplayer.flush());
 smokeInhaleButton.addEventListener('pointerdown',()=>multiplayer.flush());
@@ -656,7 +659,7 @@ addEventListener('resize',resize);resize();
  document.querySelector('#name').textContent=p.position.x<-62?'✦ 1캠퍼스 · 명신관 뒤편':p.position.x<-53?'✦ 1캠퍼스 · 명신관':p.position.x<-38?'✦ 1캠퍼스 · 후문':p.position.x<-19?'✦ 1캠퍼스 · 진리관':'✦ 1캠퍼스 · 순헌관';
  if(layoutView){camera.position.set(-29,120,-20);camera.up.set(0,0,-1);camera.lookAt(-29,10,-20);}
  p.userData.animate(clock.elapsedTime,sledState==='finish'?'win':sighPhase==='inhale'?'inhale':sighPhase==='exhale'?'exhale':'idle',held);
- applySledPose(now);sledParty.update(sledState==='finish'?(now-sledFinishStarted)/1000:-1);multiplayer.update(dt,now);
+ applySledPose(now);sledParty.update(sledState==='finish'?(now-sledFinishStarted)/1000:-1);multiplayer.update(dt,now);campusNpcs.update(now,dt,skyMode);
  if(benchExit)updateBenchExit(now);else if(sittingBench)applyBenchPose(p,sittingBench.y);
  if(sittingBench&&!smokeMode){camera.position.copy(p.position).addScaledVector(forward,9);camera.position.y+=4.2;camera.lookAt(p.position.x,p.position.y+2.2,p.position.z)}
  updateMapPlayer(p.position.x,p.position.z,skyMode);updateDayNight(Date.now());updateWorldShadows(p.position);renderer.render(scene,camera);dismissLoading();
