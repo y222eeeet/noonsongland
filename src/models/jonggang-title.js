@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {SVGLoader} from 'three/addons/loaders/SVGLoader.js';
 import lettering from '../assets/fonts/jonggang-title.json';
+import jongImageUrl from '../assets/ending/jong-rounded.png';
 
 // Real beveled geometry, drawn over the game with a screen-space camera.
 export function createJonggangTitle(renderer,reduced){
@@ -10,6 +11,8 @@ export function createJonggangTitle(renderer,reduced){
  const light=new T.DirectionalLight('#fff7dc',3);light.position.set(-70,100,150);scene.add(light);
  const front=new T.MeshStandardMaterial({color:'#e5c4ff',roughness:.42,metalness:.06});
  const side=new T.MeshStandardMaterial({color:'#83539f',roughness:.55});
+ const jongTexture=new T.TextureLoader().load(jongImageUrl);jongTexture.colorSpace=T.SRGBColorSpace;
+ const jongMaterial=new T.MeshBasicMaterial({map:jongTexture,transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide});
  const group=new T.Group();scene.add(group);
  const baseSize=64,unit=baseSize/lettering.units,gap=7;
  const total=lettering.glyphs.reduce((sum,g)=>sum+g.advance*unit+gap,0)-gap;
@@ -20,7 +23,9 @@ export function createJonggangTitle(renderer,reduced){
   const geometry=new T.ExtrudeGeometry(shapes,{depth:7/unit,bevelEnabled:true,bevelThickness:1.1/unit,bevelSize:1/unit,bevelSegments:3,curveSegments:8});
   geometry.scale(unit,unit,unit);geometry.computeBoundingBox();
   const center=geometry.boundingBox.getCenter(new T.Vector3());geometry.translate(-center.x,-center.y,-center.z);
-  const mesh=new T.Mesh(geometry,[front,side]);
+  let mesh;
+  if(g.letter==='종'){const size=geometry.boundingBox.getSize(new T.Vector3());geometry.dispose();mesh=new T.Mesh(new T.PlaneGeometry(size.x,size.y),jongMaterial);}
+  else mesh=new T.Mesh(geometry,[front,side]);
   const x=cursor+g.advance*unit/2;cursor+=g.advance*unit+gap;group.add(mesh);
   return {mesh,x};
  });
@@ -40,6 +45,6 @@ export function createJonggangTitle(renderer,reduced){
    });
    const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=auto;
   },
-  dispose(){letters.forEach(({mesh})=>mesh.geometry.dispose());front.dispose();side.dispose();}
+  dispose(){letters.forEach(({mesh})=>mesh.geometry.dispose());front.dispose();side.dispose();jongMaterial.dispose();jongTexture.dispose();}
  };
 }
